@@ -41,3 +41,4 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Ghi âm thu thẳng trong app (MediaRecorder), cần https. Icon nét đơn, không dùng hình giống thật.
 - Class CSS của sơ đồ phải đặt dưới `.sd` (đã từng đụng tên `.nd` với thẻ bước ở lộ trình).
 - Kiểm thử: script Playwright để ở /tmp, chạy qua `python3 -m http.server` + Chrome cờ `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream` để thử mic.
+- Link bấm thử không cho Google lập chỉ mục (thẻ meta robots noindex trong index.html) — Nam chọn 16/12/2026.
