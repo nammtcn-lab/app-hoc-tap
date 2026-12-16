@@ -51,3 +51,8 @@ Phụ thuộc app chạy ở đâu:
   - Video: quay / chọn thẳng, app tự nén nhỏ lại (720p) ngay trên máy trước khi lưu; nặng vẫn cho gắn, không chặn. YouTube chỉ là lựa chọn phụ (dán link, nhúng khung xem).
 - Lưu: trên máy (IndexedDB, xin quyền lưu lâu dài `storage.persist`), có nút Sao lưu / Khôi phục ra file. Chia sẻ cho học viên + đồng bộ nhiều máy: cần chỗ lưu trên mạng → làm ở giai đoạn sau.
 - Bot: ngoài Claude không có bot sẵn → giai đoạn đầu ô hỏi = tìm kiếm thông minh trong tài liệu; bot thật làm sau cùng chỗ lưu trên mạng.
+
+## Sửa sau khi bấm thử (Nam 16/12/2026 21:49)
+- KHÔNG dùng thanh màu đen. Thanh hiện khi chọn ý (sửa · đậm · màu · gắn · lùi · xoá) là viên thuốc TRẮNG nổi như các thanh khác; bảng màu và thông báo cũng nền trắng.
+- Nút logo trang chủ dùng logo sadcu, là nút home / file.
+- Dữ liệu mẫu chỉ Bazis + WoodSoft (bỏ SketchUp).
