@@ -37,7 +37,7 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 
 ## Quyết định của Nam (16/12/2026)
 - Dữ liệu mẫu chỉ 2 khoá: Bazis Mebelshik, WoodSoft Optimizers (bỏ SketchUp, đó chỉ là ví dụ).
-- Nút logo trên trang chủ = nút home / file (Trang chủ, Tạo khoá mới, Sao lưu, Khôi phục). Hình logo: Nam muốn kiểu logo sadcu, CHƯA có file logo, đang dùng icon thước tạm.
+- Nút logo trên trang chủ = nút home / file (Trang chủ, Tạo khoá mới, Sao lưu, Khôi phục). Hình logo lấy từ sadcu (`anh/logo.svg`, gốc ở kho web `sadcu/anh/logo-trong.svg`), nút tròn nền xám #e4e6ea như sadcu.
 - Ghi âm thu thẳng trong app (MediaRecorder), cần https. Icon nét đơn, không dùng hình giống thật.
 - Class CSS của sơ đồ phải đặt dưới `.sd` (đã từng đụng tên `.nd` với thẻ bước ở lộ trình).
 - Kiểm thử: script Playwright để ở /tmp, chạy qua `python3 -m http.server` + Chrome cờ `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream` để thử mic.

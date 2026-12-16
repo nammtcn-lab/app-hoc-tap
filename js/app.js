@@ -181,7 +181,7 @@
   }
   function homeBar(active) {
     return h('div', { class: 'topbar pill' },
-      h('button', { class: 'logo', 'aria-label': 'Trang chủ và file', onclick: menuFile }, ico('ruler')),
+      h('button', { class: 'logo', 'aria-label': 'Trang chủ và file', onclick: menuFile }, h('img', { src: 'anh/logo.svg', alt: '' })),
       h('a', { class: 'seg' + (active === 'khoa' ? ' on' : ''), href: '#/' }, ico('book'), h('span', null, 'Khoá học')),
       h('a', { class: 'seg' + (active === 'bot' ? ' on' : ''), href: '#/hoi-bot' }, ico('chat'), h('span', null, 'Hỏi bot')),
       h('button', { class: 'ibtn', 'aria-label': 'Thêm', onclick: function () {
