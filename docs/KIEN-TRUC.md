@@ -25,7 +25,7 @@ Web tĩnh, không build, không thư viện ngoài. Mở `index.html` là chạy
                        root: Node } },
   last: { courseId, stepId }   // cho thẻ Học tiếp
 }
-Node = { id, text, bold?, color? /* 'vang'|'hong'|'ngoc' */, img? /* dataURL đã nén */,
+Node = { id, text, bold?, color? /* 'vang'|'hong'|'ngoc' */, img? /* dataURL bản nhỏ 520px */, imgId? /* bản 1600px trong IndexedDB */,
          media: [{ id, kind: 'audio'|'video'|'link', dur?, url? }], children: [Node] }
 ```
 - Ghi âm/video: blob lưu IndexedDB (`App.media.put(id, blob)`, `App.media.get(id)`), Node chỉ giữ id.
@@ -34,3 +34,10 @@ Node = { id, text, bold?, color? /* 'vang'|'hong'|'ngoc' */, img? /* dataURL đ�
 
 ## Phong cách
 Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc nổi theo skill giao-dien-thanh-cong-cu-noi: điện thoại thanh nằm TRÊN CÙNG; iPad/máy tính (≥ 760px) thanh công cụ sơ đồ dọc bên PHẢI. Không thanh nào được che chữ.
+
+## Quyết định của Nam (16/12/2026)
+- Dữ liệu mẫu chỉ 2 khoá: Bazis Mebelshik, WoodSoft Optimizers (bỏ SketchUp, đó chỉ là ví dụ).
+- Nút logo trên trang chủ = nút home / file (Trang chủ, Tạo khoá mới, Sao lưu, Khôi phục). Hình logo: Nam muốn kiểu logo sadcu, CHƯA có file logo, đang dùng icon thước tạm.
+- Ghi âm thu thẳng trong app (MediaRecorder), cần https. Icon nét đơn, không dùng hình giống thật.
+- Class CSS của sơ đồ phải đặt dưới `.sd` (đã từng đụng tên `.nd` với thẻ bước ở lộ trình).
+- Kiểm thử: script Playwright để ở /tmp, chạy qua `python3 -m http.server` + Chrome cờ `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream` để thử mic.

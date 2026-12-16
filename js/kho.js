@@ -74,14 +74,6 @@
     step('woodsoft', 'ws3', '3', 'In bản cắt', 'chua', []);
     link('ws1', 'bz910', 'dung');
 
-    d.courses.push({ id: 'sketchup', name: 'SketchUp 5D+ Auto Tag', color: '#ea580c', role: 'day', stages: [
-      { id: 'sk-c1', name: 'Chuẩn bị', steps: ['sk1', 'sk2'] },
-      { id: 'sk-c2', name: 'Chạy thật', steps: ['sk3', 'sk4'] }
-    ] });
-    step('sketchup', 'sk1', '1', 'Cài plugin Auto Tag', 'xong', [n('Tải file .rbz'), n('Extension Manager')]);
-    step('sketchup', 'sk2', '2', 'Đặt tên tag theo quy ước', 'xong', []);
-    step('sketchup', 'sk3', '3', 'Chạy tag tự động cho cả model', 'dang', []);
-    step('sketchup', 'sk4', '4', 'Xuất danh sách tag', 'chua', []);
 
     d.last = { courseId: 'bazis', stepId: 'bz3' };
     return d;

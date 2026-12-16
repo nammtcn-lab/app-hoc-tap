@@ -150,14 +150,43 @@
   }
 
   /* ---------- trang chủ ---------- */
+  /* nút logo = nút home / file */
+  function menuFile() {
+    App.ui.menu([
+      { icon: 'book', label: 'Trang chủ', fn: function () { App.go('#/'); } },
+      { icon: 'plus', label: 'Tạo khoá mới', fn: function () { if (location.hash.replace(/^#\/?/, '')) location.hash = '#/'; setTimeout(taoKhoa, 60); } },
+      { icon: 'layers', label: 'Sao lưu ra file', fn: saoLuu },
+      { icon: 'undo', label: 'Khôi phục từ file', fn: khoiPhuc }
+    ]);
+    var m = document.querySelector('.menu'); if (m) m.classList.add('trai');
+  }
+  function saoLuu() {
+    var d = new Date(), ten = 'hoc-va-day-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.json';
+    var a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(App.data)], { type: 'application/json' })), download: ten });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function khoiPhuc() {
+    var inp = h('input', { type: 'file', accept: '.json,application/json' });
+    inp.addEventListener('change', function () {
+      var f = inp.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        var d; try { d = JSON.parse(r.result); } catch (e) {}
+        if (!d || !Array.isArray(d.courses) || !d.steps) { App.ui.confirm('File này không phải file sao lưu của app.', 'Đã hiểu', function () {}); return; }
+        App.ui.confirm('Thay toàn bộ khoá hiện có bằng nội dung trong file “' + f.name + '”?', 'Khôi phục', function () { App.data = d; App.save(); App.go('#/'); });
+      };
+      r.readAsText(f);
+    });
+    inp.click();
+  }
   function homeBar(active) {
     return h('div', { class: 'topbar pill' },
-      h('a', { class: 'logo', href: '#/', 'aria-label': 'Trang chủ' }, ico('ruler')),
+      h('button', { class: 'logo', 'aria-label': 'Trang chủ và file', onclick: menuFile }, ico('ruler')),
       h('a', { class: 'seg' + (active === 'khoa' ? ' on' : ''), href: '#/' }, ico('book'), h('span', null, 'Khoá học')),
       h('a', { class: 'seg' + (active === 'bot' ? ' on' : ''), href: '#/hoi-bot' }, ico('chat'), h('span', null, 'Hỏi bot')),
       h('button', { class: 'ibtn', 'aria-label': 'Thêm', onclick: function () {
         App.ui.menu([{ icon: 'undo', label: 'Xoá hết, về dữ liệu mẫu', danger: true, fn: function () {
-          App.ui.confirm('Mọi khoá, bước và ý bạn đã ghi sẽ bị xoá, trở về 3 khoá mẫu.', 'Xoá về mẫu', App.reset, true);
+          App.ui.confirm('Mọi khoá, bước và ý bạn đã ghi sẽ bị xoá, trở về 2 khoá mẫu.', 'Xoá về mẫu', App.reset, true);
         } }]);
       } }, ico('dots')));
   }
