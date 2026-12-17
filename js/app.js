@@ -68,14 +68,30 @@
   App.ui.sheet = function (title, content) {
     closeAll();
     var scrim = h('div', { class: 'scrim' });
-    var sh = h('div', { class: 'sheet', role: 'dialog' }, h('h3', null, title), content);
+    var dong = h('button', { class: 'dong', 'aria-label': 'Đóng', title: 'Đóng' }, ico('plus'));
+    var sh = h('div', { class: 'sheet', role: 'dialog' }, h('div', { class: 'sdau' }, h('h3', null, title), dong), content);
+    var dirty = false, vv = window.visualViewport;
+    // bảng có ô nhập: iPad / máy tính nằm trên cùng (bàn phím không che); điện thoại tự đẩy lên trên bàn phím
+    if (sh.querySelector('input')) sh.classList.add('nhap');
+    function kb() {
+      var che = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+      sh.style.bottom = che > 80 && window.innerWidth < 760 ? che + 'px' : '';
+    }
     function close() {
       scrim.classList.remove('mo'); sh.classList.remove('mo');
       setTimeout(function () { scrim.remove(); sh.remove(); }, 200);
       document.removeEventListener('keydown', esc);
+      if (vv) { vv.removeEventListener('resize', kb); vv.removeEventListener('scroll', kb); }
     }
     function esc(e) { if (e.key === 'Escape') close(); }
-    scrim.addEventListener('click', close);
+    if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
+    sh.addEventListener('input', function () { dirty = true; });
+    dong.addEventListener('click', close);
+    // đã gõ chữ thì chạm ra ngoài không tắt (khỏi mất nội dung), chỉ tắt bằng ✕ hoặc nút tick
+    scrim.addEventListener('click', function () {
+      if (!dirty) { close(); return; }
+      sh.classList.remove('lac'); void sh.offsetWidth; sh.classList.add('lac');
+    });
     document.addEventListener('keydown', esc);
     document.body.appendChild(scrim); document.body.appendChild(sh);
     requestAnimationFrame(function () { requestAnimationFrame(function () { scrim.classList.add('mo'); sh.classList.add('mo'); }); });
@@ -470,7 +486,7 @@
     var s, stage = c.stages.length ? c.stages[c.stages.length - 1].id : '__moi';
     var name = h('input', { class: 'inp', placeholder: 'Tên bước', maxlength: 80 });
     var num = h('input', { class: 'inp', value: nextNum(c), maxlength: 10, 'aria-label': 'Số bước' });
-    var newName = h('input', { class: 'inp', placeholder: 'Tên chặng mới', maxlength: 60, style: { marginTop: '10px' }, value: c.stages.length ? '' : 'Chặng 1' });
+    var newName = h('input', { class: 'inp', placeholder: 'Tên chặng mới', maxlength: 60, value: c.stages.length ? '' : 'Chặng 1' });
     var chips = h('div', { class: 'chips' });
     function draw() {
       chips.innerHTML = '';
@@ -493,10 +509,13 @@
     name.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     name.addEventListener('input', function () { name.classList.remove('loi'); });
     draw();
-    s = App.ui.sheet('Bước mới', h('div', null, name,
-      h('span', { class: 'nhan' }, 'Chặng'), chips, newName,
-      h('span', { class: 'nhan' }, 'Số bước'), num,
-      h('div', { class: 'hang' }, h('button', { class: 'ok', 'aria-label': 'Thêm bước', onclick: go }, ico('check')))));
+    num.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    newName.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    // gọn 2 hàng: tên · số bước · tick  /  chặng
+    s = App.ui.sheet('Bước mới', h('div', { class: 'bm' },
+      h('div', { class: 'bm-h' }, name, h('span', { class: 'nhan' }, 'Số bước'), num,
+        h('button', { class: 'ok', 'aria-label': 'Thêm bước', onclick: go }, ico('check'))),
+      h('div', { class: 'bm-h c' }, h('span', { class: 'nhan' }, 'Chặng'), chips, newName)));
     setTimeout(function () { name.focus(); }, 250);
   }
 

@@ -60,7 +60,28 @@ h1.tde{font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:700;letter-sp
   transform:translateY(100%);transition:transform .22s ease;max-height:90vh;overflow:auto;
 }
 .sheet.mo{transform:translateY(0)}
-.sheet h3{margin:0 0 14px;font-size:18px}
+.sheet .sdau{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.sheet h3{margin:4px 0 0;font-size:18px}
+.sheet .dong{width:34px;height:34px;border-radius:50%;background:#eef1f5;color:#3a4553;display:flex;align-items:center;justify-content:center;flex:none}
+.sheet .dong .ic{width:18px;height:18px;transform:rotate(45deg)}
+.sheet.lac{animation:lac .28s}
+@keyframes lac{25%{left:-14px}75%{left:14px}}
+.bm-h{display:flex;align-items:center;gap:10px}
+.bm-h+.bm-h{margin-top:12px}
+.bm-h .nhan{margin:0;flex:none}
+.bm-h>.inp{flex:1;min-width:0}
+.bm-h>.inp[aria-label="Số bước"]{flex:none;width:68px;text-align:center;padding:0 6px}
+.bm-h .ok{width:46px;height:46px;flex:none}
+.bm-h.c{flex-wrap:wrap}
+.bm-h.c .chips{flex:0 1 auto}
+.bm-h.c>.inp{flex:1 1 180px;height:40px}
+@media(max-width:480px){.bm-h:not(.c) .nhan{display:none}}
+@media(min-width:760px){
+  .sheet.nhap{top:calc(var(--top) + 6px);bottom:auto;max-width:760px;width:calc(100% - 40px);border-radius:24px;padding:14px 18px 16px;
+    box-shadow:0 14px 40px rgba(22,32,44,.3);transform:translateY(-130%);max-height:none}
+  .sheet.nhap.mo{transform:translateY(0)}
+  .sheet.nhap .sdau{margin-bottom:8px}
+}
 .sheet .nhan{display:block;font-size:13px;color:var(--phu);margin:16px 0 8px}
 .inp{width:100%;height:46px;border:1px solid var(--vien);border-radius:12px;padding:0 14px;font-size:16px;background:#fff;outline:0}
 .inp:focus{border-color:var(--xanh);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
