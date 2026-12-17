@@ -398,7 +398,7 @@
     if (!tx) return;
     var base = tx.textContent, ctx = S;
     if (base && !/\s$/.test(base)) base += ' ';
-    S.btn.noi.classList.add('on', 'nghe');
+    S.btn.noi.classList.add('on', 'nghe'); if (S.ovM) S.ovM.classList.add('nghe');
     App.noi.start(function (fin, it) {
       if (S !== ctx || S.editing !== id) { App.noi.stop(); return; }
       tx.textContent = base + (fin + it).replace(/^\s+/, '');
@@ -407,6 +407,7 @@
       var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
     }, function (err) {
       if (S === ctx && S.btn.noi) S.btn.noi.classList.remove('on', 'nghe');
+      if (S === ctx && S.ovM) S.ovM.classList.remove('nghe');
       var m = App.noi.loi(err); if (m) toast(m);
     });
   }
@@ -486,7 +487,9 @@
       ob('vua', 'Xem tràn màn hình, ghi chú lên ảnh', function () { var f = S.sel && find(S.sel); if (f) lightbox(f.node); }),
       ob('anh', 'Đổi ảnh', function () { commitEdit(); S.fileFor = S.sel; S.fileDoi = true; S.fileAnh.click(); }),
       ob('xoa', 'Gỡ ảnh', removeImg, 'do'));
-    vp.appendChild(S.ovR); vp.appendChild(S.ovB); vp.appendChild(S.ov3);
+    // máy tính / iPad: nút mic ngay cạnh ý đang sửa chữ, khỏi rê chuột lên thanh trên cùng
+    S.ovM = App.noi.co && S.wide ? ob('micro', 'Đọc thành chữ (mic)', noi, 'mic' + (App.noi.dang() ? ' nghe' : '')) : null;
+    vp.appendChild(S.ovR); vp.appendChild(S.ovB); vp.appendChild(S.ov3); if (S.ovM) vp.appendChild(S.ovM);
     layout();
   }
   function posOv() {
@@ -496,10 +499,14 @@
     S.ovR.style.display = f ? '' : 'none';
     S.ovB.style.display = f && f.parent ? '' : 'none';
     S.ov3.style.display = im ? '' : 'none';
+    var sua = S.ovM && f && S.editing === S.sel;
+    if (S.ovM) S.ovM.style.display = sua ? '' : 'none';
     if (!f) return;
     var v = S.vp.getBoundingClientRect(), r = e.getBoundingClientRect();
     S.ovR.style.left = (r.right - v.left - 7) + 'px'; S.ovR.style.top = (r.top + r.height / 2 - v.top - 12) + 'px';
     S.ovB.style.left = (r.left + r.width / 2 - v.left - 12) + 'px'; S.ovB.style.top = (r.bottom - v.top - 9) + 'px';
+    if (sua) { var c = (e.querySelector('.kh.chu') || e).getBoundingClientRect();
+      S.ovM.style.left = (Math.max(c.left + c.width / 2 + 22, c.right - 40) - v.left) + 'px'; S.ovM.style.top = (c.bottom - v.top - 11) + 'px'; }
     if (im) { var q = im.getBoundingClientRect(); S.ov3.style.left = (q.left - v.left + 6) + 'px'; S.ov3.style.top = (q.top - v.top - 17) + 'px'; }
   }
   function removeImg() {

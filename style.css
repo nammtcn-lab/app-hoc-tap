@@ -258,6 +258,8 @@ h1.tde{font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:700;letter-sp
 .sd-ob.plus .ic svg{stroke-width:2.4}
 .sd-ob.plus.r::after{inset:-8px -8px -8px 0}
 .sd-ob.plus.b::after{inset:0 -8px}
+.sd-ob.mic{width:28px;height:28px;background:#fff;color:#2b3642;border:1px solid var(--vien);box-shadow:0 3px 10px rgba(22,32,44,.25)}
+.sd-ob.mic.nghe{background:#fee2e2;color:var(--do);border-color:#fca5a5;animation:nhay 1s infinite}
 .sd-nut3{position:absolute;z-index:6;display:flex;gap:9px}
 .sd-nut3 .sd-ob{position:relative;width:30px;height:30px;background:#fff;color:#2b3642;border:1px solid var(--vien);box-shadow:0 3px 10px rgba(22,32,44,.25)}
 .sd-nut3 .sd-ob.do{color:var(--do)}

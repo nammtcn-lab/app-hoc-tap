@@ -69,3 +69,4 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Bảng hai lựa chọn "Gộp vào ý này / Làm ý con" (`hoiGop`, `.sd-chon`) chỉ hiện khi thả vào giữa một ý còn trống đúng chỗ của khối (`gopDuoc`). Kéo cả một ý chỉ có ảnh hoặc chỉ có chữ (`khoiDon`) cũng được hỏi như vậy.
 - Khối ảnh mang theo đủ các khoá trong `KHOI_ANH` (img, imgId, img0, imgK, img0K, ann, imgAnn). Thêm khoá ảnh mới cho Node thì phải thêm vào danh sách này.
 - Không đổi cấu trúc dữ liệu: mọi thao tác chỉ sửa cây `step.root` rồi `App.save()`, đồng bộ Supabase chạy như cũ.
+- Nút mic cạnh ý đang sửa (`S.ovM`, `.sd-ob.mic`): chỉ có ở iPad / máy tính (≥ 760px) và khi trình duyệt có đọc thành chữ. `posOv()` đặt nó ở mép dưới, lệch phải của khối chữ đang sửa; gọi cùng hàm `noi()` với nút mic trên thanh.
