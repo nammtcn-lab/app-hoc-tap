@@ -486,3 +486,4 @@ html[data-db=loi] .logo::after{background:var(--do)}
 .sd-ds .tn>span,.chang .tn>span{flex:1;text-align:left}
 .tn .ql{width:26px;height:26px;margin:-6px 0}
 .buoc .ql{margin-left:4px}
+.sua-ten{-webkit-user-select:text!important;user-select:text!important;outline:2px solid var(--xanh);outline-offset:3px;border-radius:6px;background:#fff;color:var(--chu);cursor:text;text-transform:none}

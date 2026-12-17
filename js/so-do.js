@@ -165,11 +165,18 @@
       var ds = h('nav', { class: 'sd-ds' + (ls('hoc.ds') === '1' ? ' mo' : '') },
         h('a', { class: 'sd-khoa', href: '#/khoa/' + st.courseId }, ic('back'), h('b', null, c ? c.name : 'Khoá học')));
       (c ? c.stages : []).forEach(function (sg, i) {
-        ds.appendChild(h('div', { class: 'tn' }, h('span', null, 'Chặng ' + (i + 1) + ' · ' + sg.name), App.quanLy.nutChang(c.id, sg.id)));
+        ds.appendChild(h('div', { class: 'tn' }, h('span', { title: 'Kích đúp để đổi tên', ondblclick: function (e) { App.quanLy.suaTenChang(e.currentTarget, c.id, sg.id); } }, 'Chặng ' + (i + 1) + ' · ' + sg.name), App.quanLy.nutChang(c.id, sg.id)));
         sg.steps.forEach(function (sid) {
           var s = d.steps[sid]; if (!s) return;
-          ds.appendChild(h('a', { class: 'sd-b' + (sid === st.id ? ' on' : ''), href: '#/buoc/' + sid, 'data-sid': sid, draggable: 'false' },
-            h('span', { class: 'so' + (s.status === 'xong' ? ' xong' : '') }, s.num), h('span', { class: 't' }, s.title), App.quanLy.nutBuoc(sid)));
+          var tMo, ten = h('span', { class: 't', title: 'Kích đúp để đổi tên' }, s.title);
+          ds.appendChild(h('a', { class: 'sd-b' + (sid === st.id ? ' on' : ''), href: '#/buoc/' + sid, 'data-sid': sid, draggable: 'false',
+            onclick: function (e) { // chờ một nhịp xem có phải kích đúp (sửa tên) không rồi mới mở bước
+              if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+              e.preventDefault(); clearTimeout(tMo);
+              if (sid !== st.id) tMo = setTimeout(function () { App.go('#/buoc/' + sid); }, 260);
+            },
+            ondblclick: function (e) { e.preventDefault(); clearTimeout(tMo); App.quanLy.suaTenBuoc(ten, sid); } },
+            h('span', { class: 'so' + (s.status === 'xong' ? ' xong' : '') }, s.num), ten, App.quanLy.nutBuoc(sid)));
         });
       });
       function moDs(on) {

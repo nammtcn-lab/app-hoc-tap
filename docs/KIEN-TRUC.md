@@ -110,3 +110,4 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Bước: đổi tên (ý gốc đang mang tên bước thì đổi theo), đổi số, đưa lên / xuống (hết chặng thì sang chặng kề), xoá. Xoá bước có ý thì hỏi lại; xoá xong có dòng báo `App.ui.bao` kèm nút Hoàn tác (trả lại bước, chỗ cũ và các mối nối). Xoá bước đang mở thì nhảy sang bước kề.
 - Chặng: đổi tên, đưa lên / xuống, xoá (có bước bên trong thì hỏi lại, không hoàn tác).
 - Menu ⋯ "Xoá bước này" trong sơ đồ gọi chung `App.quanLy.xoaBuoc`.
+- Kích đúp vào tên bước / tên chặng (bảng bước của sơ đồ, trang lộ trình) = sửa tại chỗ (`suaTaiCho` trong `app.js`: Enter hoặc bấm ra ngoài là lưu, Esc là thôi). Vì vậy bấm một lần để mở bước được hoãn 260ms chờ xem có phải kích đúp không.

@@ -274,7 +274,40 @@
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(b); });
     return b;
   }
+  /* sửa tên ngay tại chỗ: Enter hoặc bấm ra ngoài = lưu, Esc = thôi */
+  function suaTaiCho(el, cu, luu) {
+    if (el.isContentEditable) return;
+    var xong = false;
+    el.textContent = cu; el.setAttribute('contenteditable', 'true'); el.classList.add('sua-ten'); el.setAttribute('spellcheck', 'false');
+    el.focus();
+    try { var r = document.createRange(); r.selectNodeContents(el); var sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(r); } catch (e) {}
+    function ket(giu) {
+      if (xong) return; xong = true;
+      var v = el.textContent.replace(/\s+/g, ' ').trim().slice(0, 80);
+      el.removeAttribute('contenteditable'); el.classList.remove('sua-ten');
+      if (giu && v && v !== cu) luu(v); else App.render(true);
+    }
+    el.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); ket(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); ket(false); }
+    });
+    el.addEventListener('paste', function (e) { e.preventDefault(); e.stopPropagation(); document.execCommand('insertText', false, ((e.clipboardData && e.clipboardData.getData('text/plain')) || '').replace(/\s+/g, ' ')); });
+    ['pointerdown', 'click', 'dblclick'].forEach(function (k) { el.addEventListener(k, function (e) { if (!xong) e.stopPropagation(); if (!xong && k === 'click') e.preventDefault(); }); });
+    el.addEventListener('blur', function () { ket(true); });
+  }
+  function datTenBuoc(sid, v) {
+    var b = App.data.steps[sid]; if (!b) return;
+    if (b.root && b.root.text === b.title) b.root.text = v; // ý gốc đang mang tên bước thì đổi theo
+    b.title = v; delete b.chuaTen; App.save(); App.render(true);
+  }
   App.quanLy = {
+    // kích đúp vào tên bước / tên chặng để sửa tại chỗ
+    suaTenBuoc: function (el, sid) { var b = App.data.steps[sid]; if (b) suaTaiCho(el, b.title, function (v) { datTenBuoc(sid, v); }); },
+    suaTenChang: function (el, cid, gid) {
+      var c = course(cid), sg = c && c.stages.filter(function (g) { return g.id === gid; })[0];
+      if (sg) suaTaiCho(el, sg.name, function (v) { sg.name = v; App.save(); App.render(true); });
+    },
     nutBuoc: function (sid) { return nutQL('Tuỳ chọn của bước', function (b) { menuBuocDs(sid, b); }); },
     nutChang: function (cid, gid) { return nutQL('Tuỳ chọn của chặng', function (b) { menuChang(cid, gid, b); }); },
     xoaBuoc: xoaBuoc, doiTenBuoc: doiTenBuoc
@@ -523,7 +556,7 @@
     c.stages.forEach(function (sg, i) {
       var lst = h('div', { class: 'lst' });
       sg.steps.forEach(function (sid) { if (d.steps[sid]) lst.appendChild(theBuoc(d.steps[sid], wrap)); });
-      wrap.appendChild(h('section', { class: 'chang', 'data-i': i }, h('div', { class: 'tn' }, h('span', null, 'Chặng ' + (i + 1) + ' · ' + sg.name), App.quanLy.nutChang(c.id, sg.id)), lst));
+      wrap.appendChild(h('section', { class: 'chang', 'data-i': i }, h('div', { class: 'tn' }, h('span', { title: 'Kích đúp để đổi tên', ondblclick: function (e) { App.quanLy.suaTenChang(e.currentTarget, c.id, sg.id); } }, 'Chặng ' + (i + 1) + ' · ' + sg.name), App.quanLy.nutChang(c.id, sg.id)), lst));
     });
     if (!c.stages.length) wrap.appendChild(h('div', { class: 'rong' }, 'Khoá còn trống. Bấm "Bước mới" để thêm bước đầu tiên.'));
 
@@ -545,10 +578,19 @@
       imgs.length ? h('div', { class: 'anh' }, imgs.map(function (u) { return h('span', { style: { backgroundImage: 'url("' + u + '")' } }); })) : null,
       App.quanLy.nutBuoc(s.id));
     card.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    var tMo;
     card.addEventListener('click', function () {
       if (Date.now() - (App._keoXong || 0) < 400) return;
-      App.data.last = { courseId: s.courseId, stepId: s.id }; App.save();
-      App.go('#/buoc/' + s.id);
+      clearTimeout(tMo); // chờ một nhịp xem có phải kích đúp (sửa tên) không rồi mới mở bước
+      tMo = setTimeout(function () {
+        App.data.last = { courseId: s.courseId, stepId: s.id }; App.save();
+        App.go('#/buoc/' + s.id);
+      }, 260);
+    });
+    card.addEventListener('dblclick', function (e) {
+      var ten = card.querySelector('.ten');
+      if (!ten || !ten.contains(e.target)) return;
+      clearTimeout(tMo); App.quanLy.suaTenBuoc(ten, s.id);
     });
     card.addEventListener('keydown', function (e) { if (e.key === 'Enter') card.click(); });
     giuKeo(card, wrap, s.courseId);
