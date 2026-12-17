@@ -368,6 +368,13 @@ h1.tde{font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:700;letter-sp
 .sd-b{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #e4e8ed;border-radius:14px;padding:9px 10px;margin-bottom:8px}
 .sd-b.on{border-color:var(--xanh)}
 .sd-b.tha{border:2px dashed #16a34a;background:#eafaf0;color:#15803d;font-weight:600}
+.sd-b.moi{flex-direction:row;width:100%;border:1.5px dashed #9db7ee;color:var(--xanh);font-weight:600;justify-content:center;gap:6px;min-height:46px;background:transparent}
+.sd-b.moi .ic{width:18px;height:18px;flex:none;display:inline-flex}.sd-b.moi .t{flex:none;width:auto}
+.sd-b.moi.tha{border:2px dashed #16a34a;background:#eafaf0;color:#15803d}
+.sd-hoi button{display:block;width:100%;text-align:left;border:1.5px solid #e4e8ed;border-radius:14px;padding:12px 14px;margin-top:10px}
+.sd-hoi button b{display:block;font-size:15.5px}.sd-hoi button small{display:block;font-size:13px;color:var(--phu);line-height:1.35;margin-top:2px}
+.sd-hoi .ch{background:var(--xanh);border-color:var(--xanh);color:#fff}.sd-hoi .ch small{color:#dbe6ff}
+.sd-hoi .do b{color:var(--do)}
 .sd-cb p{margin:0 0 4px;color:var(--phu);font-size:13.5px}
 .sd-cb .tn{font-size:11.5px;letter-spacing:.5px;color:#7a8592;font-weight:600;text-transform:uppercase;margin:12px 4px 8px}
 .sd-cb .sd-b{width:100%;min-height:46px}

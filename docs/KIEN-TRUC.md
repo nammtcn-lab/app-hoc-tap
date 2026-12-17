@@ -98,3 +98,9 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Kéo một ý trong nhóm = kéo cả nhóm (`g.nhom`, `moveNhieu`), thả vào bước bên trái = `chuyenBuoc(danh sách, sid)`. Xoá, đậm, màu, chép, cắt, "Chuyển sang bước…" đều chạy trên cả nhóm. `CHEP.goc` là JSON của MẢNG ý.
 - Dấu mốc hoàn tác của lần chuyển bước nay là `{ tu, sid, ds: [{ nid, pid, idx }], xong }`.
 - Điện thoại / iPad chưa có cách chạm để thêm bớt từng ý vào nhóm (chỉ có "Chọn N ý con" trong menu ⋯).
+
+## Bỏ ý ở giữa, bước mới tự lấy tên (17/12/2026)
+- Xoá một ý có ý con: bảng `.sd-hoi` hai lựa chọn trong `del()`: "Chỉ bỏ ý này, giữ N ý con" (`giuCon`, ý con thế đúng chỗ của ý cha) hoặc "Xoá cả nhánh".
+- Bước chưa đặt tên: `step.chuaTen = true`, tên tạm "Bước mới" (`taoBuoc()`, thêm vào cuối chặng cuối, số bước = số lớn nhất + 1). `nhanTen(step, nodes)`: nhánh đầu tiên dán / chuyển vào bước còn trống sẽ cho bước cái tên; ý chỉ có chữ thì thành luôn ý gốc, ý có ảnh / ghi âm thì chỉ cho mượn tên và nằm dưới ý gốc. Đổi tên bước bằng tay thì bỏ cờ `chuaTen`.
+- Dòng "+ Bước mới" cuối bảng bước (`.sd-b.moi`, `data-sid = MOI`): bấm = tạo bước trống rồi mở; thả nhánh vào = `chuyenBuoc(ids, MOI)`. Bảng "Chuyển sang bước…" cũng có dòng này; menu ⋯ có "Dán thành bước mới" (`danBuocMoi`) khi đang có nhánh đã chép.
+- Hoàn tác lần chuyển mà ý đã thành ý gốc của bước mới: `traVe()` trả ý về (kèm màu, đậm cũ trong `u.goc`), bước kia quay lại là bước trống chưa đặt tên (không tự xoá bước).
