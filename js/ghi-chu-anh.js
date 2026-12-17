@@ -329,7 +329,7 @@
     function scr() { return 1 / S.view.s; }
     function region() { return S.tool === 'crop' || !crop ? { x: 0, y: 0, w: W, h: H } : crop; }
     function fit() {
-      var r = region(), top = 64, m = 12, aw = cv.clientWidth - m * 2, ah = cv.clientHeight - top - m * 2;
+      var r = region(), top = 64, m = 12, aw = cv.clientWidth - m * 2, ah = cv.clientHeight - top - m * 2 - (S.tool === 'crop' ? 70 : 0); /* lúc cắt: chừa chỗ cho thanh Cả ảnh / Huỷ / Xong */
       var s = Math.min(aw / r.w, ah / r.h);
       S.view.s = s; S.fit = s;
       S.view.tx = m + (aw - r.w * s) / 2 - r.x * s; S.view.ty = top + m + (ah - r.h * s) / 2 - r.y * s;
@@ -405,11 +405,27 @@
         var d = Math.hypot(p.x - xs[i], p.y - ys[j]); if (d < bd) { bd = d; best = { i: i, j: j }; }
       }
       if (best) return best;
-      if (p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h) return { move: true };
+      /* cả đoạn mép cũng kéo được, không chỉ ở góc và giữa mép */
+      var inX = p.x > c.x - tol && p.x < c.x + c.w + tol, inY = p.y > c.y - tol && p.y < c.y + c.h + tol, e = tol * 0.6;
+      if (inY && Math.abs(p.x - c.x) < e) return { i: 0, j: 1 };
+      if (inY && Math.abs(p.x - c.x - c.w) < e) return { i: 2, j: 1 };
+      if (inX && Math.abs(p.y - c.y) < e) return { i: 1, j: 0 };
+      if (inX && Math.abs(p.y - c.y - c.h) < e) return { i: 1, j: 2 };
+      var full = c.x <= 0 && c.y <= 0 && c.w >= W && c.h >= H;
+      var inside = p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h;
+      if (inside && !full) return { move: true };
+      /* khung đang là cả ảnh, hoặc bấm ra vùng tối: kéo để vẽ khung cắt mới */
+      if (p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H) return { ve: true };
       return null;
     }
     function dragCrop(g, p) {
       var c = S.cropR, o = g.c0, dx = p.x - g.p0.x, dy = p.y - g.p0.y, min = Math.max(16, Math.min(W, H) * 0.03);
+      if (g.hd.ve) {
+        var ax = Math.max(0, Math.min(W, g.p0.x)), ay = Math.max(0, Math.min(H, g.p0.y)), bx = Math.max(0, Math.min(W, p.x)), by = Math.max(0, Math.min(H, p.y));
+        c.x = Math.min(ax, bx); c.y = Math.min(ay, by); c.w = Math.max(min, Math.abs(bx - ax)); c.h = Math.max(min, Math.abs(by - ay));
+        if (c.x + c.w > W) c.x = W - c.w; if (c.y + c.h > H) c.y = H - c.h;
+        return;
+      }
       if (g.hd.move) { c.x = Math.max(0, Math.min(W - o.w, o.x + dx)); c.y = Math.max(0, Math.min(H - o.h, o.y + dy)); return; }
       var x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
       if (g.hd.i === 0) x1 = Math.max(0, Math.min(x2 - min, x1 + dx)); if (g.hd.i === 2) x2 = Math.min(W, Math.max(x1 + min, x2 + dx));
@@ -511,6 +527,12 @@
       var o = S.tool === 'pen' ? null : topHit(p);
       if (o) { g.kind = 'move'; g.o = o; }
       else if (S.tool) g.kind = 'draw';
+    });
+    cv.addEventListener('mousemove', function (e) { // máy tính: đổi con trỏ để biết chỗ nào kéo được
+      if (S.tool !== 'crop' || !S.cropR || g) return;
+      var hd = cropHandle(toImg(e)), cur = 'grab';
+      if (hd) cur = hd.ve ? 'crosshair' : hd.move ? 'move' : hd.i === 1 ? 'ns-resize' : hd.j === 1 ? 'ew-resize' : (hd.i === hd.j ? 'nwse-resize' : 'nesw-resize');
+      cv.style.cursor = cur;
     });
     cv.addEventListener('pointermove', function (e) {
       if (!pts[e.pointerId]) return;
