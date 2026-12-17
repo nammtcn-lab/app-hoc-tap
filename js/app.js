@@ -47,6 +47,8 @@
     dan: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3.500h6V5M9 11h6M9 15h4"/>',
     sang: '<path d="M4 12h12M11.500 7l5 5-5 5M20 5v14"/>',
     len: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    gon: '<circle cx="12" cy="12" r="8"/><path d="M8.500 12h7"/>',
+    mo: '<circle cx="12" cy="12" r="8"/><path d="M8.500 12h7M12 8.500v7"/>',
     xuong: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     so: '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3.500 15h16"/>'
   };

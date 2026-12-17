@@ -111,3 +111,9 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Chặng: đổi tên, đưa lên / xuống, xoá (có bước bên trong thì hỏi lại, không hoàn tác).
 - Menu ⋯ "Xoá bước này" trong sơ đồ gọi chung `App.quanLy.xoaBuoc`.
 - Kích đúp vào tên bước / tên chặng (bảng bước của sơ đồ, trang lộ trình) = sửa tại chỗ (`suaTaiCho` trong `app.js`: Enter hoặc bấm ra ngoài là lưu, Esc là thôi). Vì vậy bấm một lần để mở bước được hoãn 260ms chờ xem có phải kích đúp không.
+
+## Thu gọn / mở nhánh trên sơ đồ, kiểu Lark (17/12/2026)
+- `node.gon = true` = nhánh đang thu gọn (lưu cùng ý nên đồng bộ sang máy khác; ý gốc không thu gọn). `renderMap` không vẽ ý con của ý đang `gon`; `layout()` vẽ vòng tròn `.sd-gon` ngay sau phần tử của ý trong DOM: đang mở là vòng có dấu trừ (hiện khi rê chuột / đang chọn ý, cảm ứng thì luôn hiện mờ), đang gọn là vòng có số ý đang ẩn (`.dong`).
+- `doiGon(id, gon)` đổi một nhánh, `gonHet(true|false)` cho cả bước (menu ⋯: Thu gọn nhánh này / Mở nhánh này / Thu gọn tất cả / Mở tất cả). `moToi(S.sel)` ở đầu `renderMap`: ý đang chọn nằm trong nhánh gọn thì tự mở các nhánh bọc ngoài (thêm ý con, dán, thả vào nhánh gọn đều tự mở).
+- Khoảng cách ngang giữa hai cấp `G` tăng 34 → 46 để vừa dấu cộng lẫn vòng tròn; trục dọc của nhánh ở `x0 + 28`.
+- Dàn ý không thu gọn, luôn hiện đủ.

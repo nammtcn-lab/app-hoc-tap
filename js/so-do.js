@@ -604,7 +604,32 @@
   }
 
   /* ---------- SƠ ĐỒ ---------- */
+  /* ---------- thu gọn / mở nhánh: node.gon = true là đang thu gọn (lưu cùng ý, đồng bộ sang máy khác) ---------- */
+  function moToi(id) { // ý đang chọn nằm trong nhánh thu gọn thì mở các nhánh bọc ngoài nó ra
+    (function w(n) {
+      if (n.id === id) return true;
+      var co = (n.children || []).some(w);
+      if (co && n.gon) delete n.gon;
+      return co;
+    })(S.step.root);
+  }
+  function doiGon(id, gon) {
+    var f = find(id); if (!f || !f.parent || !(f.node.children || []).length) return;
+    commitEdit();
+    f = find(id); if (!f) return;
+    if (gon === undefined) gon = !f.node.gon;
+    if (gon) { f.node.gon = true; if (S.sel && S.sel !== id && inside(f.node, S.sel)) S.sel = id; S.nhom = []; }
+    else delete f.node.gon;
+    save(); render();
+  }
+  function gonHet(gon) {
+    commitEdit();
+    (function w(n, d) { if (d && gon && (n.children || []).length) n.gon = true; else delete n.gon; (n.children || []).forEach(function (c) { w(c, d + 1); }); })(S.step.root, 0);
+    if (gon) { S.sel = null; S.nhom = []; }
+    S.needFit = true; save(); render();
+  }
   function renderMap() {
+    if (S.sel) moToi(S.sel);
     var vp = S.vp;
     vp.innerHTML = ''; vp.scrollTop = 0; vp.scrollLeft = 0;
     S.world = h('div', { class: 'sd-world' });
@@ -624,7 +649,7 @@
         : h('div', { class: cls, 'data-id': n.id }, txEl(n), chips(n));
       var tl = nhanTep(n); if (tl) (coAnh ? e.querySelector('.kh.anh') : e).appendChild(tl);
       S.world.appendChild(e); S.nodes[n.id] = e;
-      (n.children || []).forEach(function (c) { mk(c, depth + 1); });
+      if (!(n.gon && depth)) (n.children || []).forEach(function (c) { mk(c, depth + 1); }); // nhánh đang thu gọn: không vẽ ý con
     })(S.step.root, 0);
     vp.appendChild(S.world);
     // nút nổi quanh ý đang chọn: dấu cộng bên phải (ý con), bên dưới (ý cùng cấp), 3 nút tròn của ảnh
@@ -648,7 +673,7 @@
     if (!S || !S.ovR || S.mode !== 'so' || !S.ovR.parentNode) return;
     var e = S.nhom.length < 2 && S.sel && S.nodes && S.nodes[S.sel], f = e && find(S.sel);
     var im = f && S.part !== 'chu' && !S.editing && e.querySelector('.kh.anh');
-    S.ovR.style.display = f ? '' : 'none';
+    S.ovR.style.display = f && !(f.node.gon && f.parent && (f.node.children || []).length) ? '' : 'none'; // nhánh đang thu gọn: chỗ đó là vòng tròn số
     S.ovB.style.display = f && f.parent ? '' : 'none';
     S.ov3.style.display = im ? '' : 'none';
     var sua = S.ovM && f && S.editing === S.sel;
@@ -670,7 +695,7 @@
     save(); render();
   }
   function layout() {
-    var G = 34, GY = 16, sz = {}, sub = {}, pos = {}, path = '';
+    var G = 46, GY = 16, sz = {}, sub = {}, pos = {}, path = '', coCon = [];
     function measure(n) { var e = S.nodes[n.id]; if (!e) return; sz[n.id] = { w: e.offsetWidth, h: e.offsetHeight }; (n.children || []).forEach(measure); }
     function subH(n) {
       var k = (n.children || []).filter(function (c) { return sz[c.id]; }), t = 0;
@@ -682,7 +707,8 @@
     function place(n, x, y) {
       var s = sz[n.id];
       pos[n.id] = { x: x, y: y + (sub[n.id] - s.h) / 2, w: s.w, h: s.h };
-      maxX = Math.max(maxX, x + s.w);
+      maxX = Math.max(maxX, x + s.w + (n.gon && sz[n.id] && n !== S.step.root && (n.children || []).length ? 34 : 0));
+      if (n !== S.step.root && (n.children || []).length) coCon.push(n);
       var cy = y + (sub[n.id] - kidsH(n)) / 2;
       (n.children || []).forEach(function (c) { if (!sz[c.id]) return; place(c, x + s.w + G, cy); cy += sub[c.id] + GY; });
     }
@@ -691,13 +717,22 @@
     subH(root); place(root, 0, 0);
     (function lines(n) {
       var p = pos[n.id], kids = (n.children || []).filter(function (c) { return pos[c.id]; });
-      if (!kids.length) return;
-      var x0 = p.x + p.w, ym = p.y + p.h / 2, xt = x0 + G / 2;
+      var x0 = p.x + p.w, ym = p.y + p.h / 2, xt = x0 + 28; // 28 = tâm của vòng tròn thu gọn
+      if (!kids.length) { if (n.gon && (n.children || []).length) path += 'M' + x0 + ' ' + ym + 'H' + (x0 + 12); return; }
       var ys = kids.map(function (c) { return pos[c.id].y + pos[c.id].h / 2; });
       path += 'M' + x0 + ' ' + ym + 'H' + xt + 'M' + xt + ' ' + Math.min(ym, ys[0]) + 'V' + Math.max(ym, ys[ys.length - 1]);
       kids.forEach(function (c, i) { path += 'M' + xt + ' ' + ys[i] + 'H' + pos[c.id].x; lines(c); });
     })(root);
     Object.keys(pos).forEach(function (id) { var e = S.nodes[id]; e.style.left = pos[id].x + 'px'; e.style.top = pos[id].y + 'px'; });
+    // vòng tròn thu gọn / mở nhánh (kiểu Lark): nằm ngay sau ý trong DOM để CSS bắt được lúc rê chuột hoặc đang chọn ý đó
+    Array.prototype.forEach.call(S.world.querySelectorAll('.sd-gon'), function (x) { x.remove(); });
+    coCon.forEach(function (n) {
+      var p = pos[n.id], so = n.gon ? count(n) : 0, nhan = n.gon ? 'Mở ' + so + ' ý đang ẩn' : 'Thu gọn nhánh';
+      var b = h('button', { class: 'sd-gon' + (n.gon ? ' dong' : ''), 'aria-label': nhan, title: nhan, onclick: function (e) { e.stopPropagation(); doiGon(n.id); } }, n.gon ? String(so) : '');
+      b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      b.style.left = (p.x + p.w + (n.gon ? 12 : 20)) + 'px'; b.style.top = (p.y + p.h / 2 - (n.gon ? 10 : 8)) + 'px';
+      S.world.insertBefore(b, S.nodes[n.id].nextSibling);
+    });
     S.ws = { w: maxX, h: sub[root.id] };
     S.pos = pos;
     S.world.style.width = S.ws.w + 'px'; S.world.style.height = S.ws.h + 'px';
@@ -1565,7 +1600,7 @@
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); }
     else if (e.key === 'F2' || e.key === ' ') { e.preventDefault(); startEdit(S.sel); }
     else if (e.key === 'ArrowLeft' && f.parent) { e.preventDefault(); select(f.parent.id); }
-    else if (e.key === 'ArrowRight' && f.node.children.length) { e.preventDefault(); select(f.node.children[0].id); }
+    else if (e.key === 'ArrowRight' && f.node.children.length) { e.preventDefault(); if (f.node.gon && f.parent) doiGon(f.node.id, false); else select(f.node.children[0].id); }
     else if (e.key === 'ArrowUp' && f.parent && f.index > 0) { e.preventDefault(); select(f.parent.children[f.index - 1].id); }
     else if (e.key === 'ArrowDown' && f.parent && f.parent.children[f.index + 1]) { e.preventDefault(); select(f.parent.children[f.index + 1].id); }
   }
@@ -1581,6 +1616,15 @@
     if (CHEP) nhanh.push({ icon: 'dan', label: (fs && !nh ? 'Dán vào ý đang chọn' : 'Dán vào bước này') + ' (' + CHEP.so + ' ý)', fn: dan });
     if (CHEP) nhanh.push({ icon: 'plus', label: 'Dán thành bước mới', fn: danBuocMoi });
     if (fs && fs.parent) nhanh.push({ icon: 'sang', label: nh ? 'Chuyển ' + S.nhom.length + ' ý sang bước…' : 'Chuyển sang bước…', fn: moSangBuoc });
+    if (S.mode === 'so') {
+      if (fs && !nh && fs.parent && (fs.node.children || []).length) nhanh.push(fs.node.gon
+        ? { icon: 'mo', label: 'Mở nhánh này', fn: function () { doiGon(fs.node.id, false); } }
+        : { icon: 'gon', label: 'Thu gọn nhánh này', fn: function () { doiGon(fs.node.id, true); } });
+      var coGon = false, coMo = false;
+      (function w(n, d) { if (d && (n.children || []).length) { if (n.gon) coGon = true; else coMo = true; } (n.children || []).forEach(function (c) { w(c, d + 1); }); })(S.step.root, 0);
+      if (coMo) nhanh.push({ icon: 'gon', label: 'Thu gọn tất cả', fn: function () { gonHet(true); } });
+      if (coGon) nhanh.push({ icon: 'mo', label: 'Mở tất cả', fn: function () { gonHet(false); } });
+    }
     App.ui.menu(nhanh.concat(S.mode === 'so' ? [{ icon: 'fit', label: 'Vừa màn hình', fn: function () { fit(); } }] : []).concat([
       { icon: 'edit', label: 'Đổi tên bước', fn: function () { App.ui.prompt('Đổi tên bước', 'Tên bước', st.title, function (v) { if (st.root && st.root.text === st.title) st.root.text = v; st.title = v; delete st.chuaTen; App.save(); App.render(true); }); } },
       { icon: 'check', label: (st.status === 'xong' ? '● ' : '') + 'Đã hiểu', fn: tt('xong') },
