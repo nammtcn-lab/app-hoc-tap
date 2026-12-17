@@ -237,8 +237,8 @@ h1.tde{font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:700;letter-sp
 /* ý có ảnh: ảnh vuông + khối chữ riêng, cùng một ý */
 .sd .nd.co-anh{background:none!important;border:0!important;padding:0;width:144px;max-width:none;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:5px}
 .sd .nd.co-anh.tx-tren{flex-direction:column-reverse}
-.sd .nd.co-anh .kh.anh{border-radius:11px;border:2px solid transparent;background:#fff;box-shadow:0 4px 14px rgba(22,32,44,.1);padding:2px}
-.sd .nd.co-anh .kh.anh img{display:block;width:136px;height:136px;object-fit:cover;border-radius:8px;pointer-events:none}
+.sd .nd.co-anh .kh.anh{box-sizing:border-box;width:144px;border-radius:11px;border:2px solid transparent;background:#fff;box-shadow:0 4px 14px rgba(22,32,44,.1);padding:2px}
+.sd .nd.co-anh .kh.anh img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:8px;pointer-events:none}
 .sd .nd.co-anh.chon:not(.p-chu) .kh.anh{border-color:var(--xanh)}
 .sd .nd.co-anh .kh.chu{display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px;padding:5px 9px;border-radius:9px;border:2px solid transparent;background:var(--nen);cursor:text}
 .sd .nd.co-anh .kh.chu.trong{display:none}
