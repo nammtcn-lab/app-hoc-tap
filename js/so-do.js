@@ -718,7 +718,9 @@
     vp.addEventListener('wheel', function (e) {
       if (S.mode !== 'so') return;
       e.preventDefault();
-      if (e.ctrlKey || e.metaKey) { var r = vp.getBoundingClientRect(); zoomBy(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top); }
+      if (e.ctrlKey || e.metaKey) { var r = vp.getBoundingClientRect(); /* mỗi nấc lăn chuột chỉ đổi tối đa 8% để zoom mịn, không nhảy cóc */
+        var dz = Math.max(-8, Math.min(8, e.deltaY * (e.deltaMode ? 16 : 1)));
+        zoomBy(Math.exp(-dz * 0.01), e.clientX - r.left, e.clientY - r.top); }
       else { S.view.x -= e.deltaX; S.view.y -= e.deltaY; applyView(); }
     }, { passive: false });
     vp.addEventListener('scroll', function () { if (S.mode === 'so') { vp.scrollTop = 0; vp.scrollLeft = 0; } });
