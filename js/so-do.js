@@ -101,7 +101,10 @@
     build();
     var onMQ = function () { if (S) { S.wide = MQ.matches; S.needFit = true; build(); } };
     if (MQ.addEventListener) { MQ.addEventListener('change', onMQ); S.off.push(function () { MQ.removeEventListener('change', onMQ); }); }
-    on(window, 'resize', function () { if (S && S.mode === 'so' && !S.editing) { clampCard(); keepVisible(); } });
+    on(window, 'resize', function () {
+      if (S && S.wide && S.rongTo !== (window.innerWidth >= 1000)) { S.needFit = true; build(); return; } // iPad xoay ngang ⇄ dọc
+      if (S && S.mode === 'so' && !S.editing) { clampCard(); keepVisible(); }
+    });
     on(document, 'keydown', onKey);
     on(document, 'paste', onPaste);
   };
@@ -158,9 +161,22 @@
       nen.addEventListener('click', function () { moDs(false); });
       var mDan = tb('dan', h('span', { class: 'cn' }, ic('dan'), h('span', null, 'Dàn ý')), 'Dàn ý', function () { setMode('dan'); });
       var mSo = tb('so', h('span', { class: 'cn' }, ic('so'), h('span', null, 'Sơ đồ')), 'Sơ đồ', function () { setMode('so'); });
+      // 5 nút gắn vào ý: màn ngang đủ rộng thì nằm luôn trên thanh, hẹp (iPad dọc) thì thành cột dọc sát mép phải
+      S.rongTo = window.innerWidth >= 1000;
+      var ganB = [
+        tb('gMic', 'mic', 'Ghi âm vào ý đang chọn', function () { if (S.sel) startRec(S.sel); }),
+        tb('gAnh', 'anh', 'Thêm ảnh vào ý đang chọn', function () { if (!S.sel) return; commitEdit(); S.fileFor = S.sel; S.fileAnh.click(); }),
+        tb('gVideo', 'video', 'Gắn video vào ý đang chọn', function () { if (!S.sel) return; commitEdit(); S.fileFor = S.sel; S.fileVideo.click(); }),
+        tb('gLink', 'link', 'Gắn link vào ý đang chọn', function () { if (!S.sel) return; commitEdit(); addLink(S.sel); }),
+        tb('gChu', 'chu', 'Thêm ghi chú (ý con)', function () { if (S.sel) add('con'); })
+      ];
+      selB = selB.filter(function (b) { return b !== S.btn.kep; }); delete S.btn.kep;
       root.appendChild(h('div', { class: 'topbar pill sd-top' }, lui,
         tb('ds', 'cot', 'Danh sách bước', function () { moDs(!ds.classList.contains('mo')); }),
-        ten, h('span', { class: 'sd-che' }, mDan, mSo), vach(), selB, vach(), undoB, them));
+        ten, S.rongTo ? [h('span', { class: 'sd-gan' }, ganB), vach()] : null,
+        h('span', { class: 'sd-che' }, mDan, mSo), vach(), selB, vach(), undoB, them));
+      S.ganDoc = S.rongTo ? null : h('div', { class: 'sd-gan doc pill' }, ganB);
+      if (S.ganDoc) root.appendChild(S.ganDoc);
       root.appendChild(nen); root.appendChild(ds);
     } else {
       // điện thoại: hàng 1 quay lại · tên bước · đổi Dàn ý ⇄ Sơ đồ · hoàn tác · ···  /  hàng 2 sửa · đậm · màu · gắn · lùi · xoá
@@ -208,7 +224,7 @@
     if (b.che && b.che.getAttribute('data-m') !== S.mode) { // nút hiện biểu tượng của kiểu sẽ chuyển sang
       b.che.setAttribute('data-m', S.mode); b.che.innerHTML = ''; b.che.appendChild(ic(S.mode === 'so' ? 'dan' : 'so'));
     }
-    ['sua', 'dam', 'mau', 'kep', 'ra', 'vao', 'xoa'].forEach(function (k) { b[k].disabled = !n; });
+    ['sua', 'dam', 'mau', 'kep', 'ra', 'vao', 'xoa', 'gMic', 'gAnh', 'gVideo', 'gLink', 'gChu'].forEach(function (k) { if (b[k]) b[k].disabled = !n; });
     if (n) {
       var isRoot = !f.parent;
       b.xoa.disabled = isRoot;
@@ -216,7 +232,7 @@
       b.vao.disabled = isRoot || f.index === 0;
     }
     b.dam.classList.toggle('on', !!(n && n.bold));
-    b.kep.classList.toggle('on', !!(n && S.cardOn));
+    if (b.kep) b.kep.classList.toggle('on', !!(n && S.cardOn));
     b.undo.disabled = !S.undo.length;
     if (b.vua) b.vua.disabled = S.mode !== 'so';
     if (b.to) { b.to.disabled = b.nho.disabled = S.mode !== 'so'; }
@@ -510,6 +526,7 @@
   function safe() {
     var v = S.vp.getBoundingClientRect();
     var s = { l: 14, t: 14, r: v.width - 14, b: v.height - 14 };
+    if (S.ganDoc) s.r = Math.min(s.r, S.ganDoc.getBoundingClientRect().left - v.left - 12);
     if (window.visualViewport) s.b = Math.min(s.b, window.visualViewport.offsetTop + window.visualViewport.height - v.top - 8); // bàn phím
     if (S.card && S.card.classList.contains('mo')) {
       var c = S.card.getBoundingClientRect();
@@ -729,13 +746,14 @@
   /* ---------- thẻ "Thêm vào ý…" ---------- */
   function renderCard() {
     var card = S.card, f = S.sel && find(S.sel);
-    if (!f || !S.cardOn) { if (!S.rec) { card.classList.remove('mo'); card.innerHTML = ''; return; } f = find(S.rec.nodeId) || f; if (!f) return; }
+    // iPad / máy tính: nút gắn đã nằm trên thanh, thẻ chỉ hiện khi ý có thứ đã gắn hoặc đang ghi âm
+    if (!f || (S.wide ? !(f.node.media || []).length : !S.cardOn)) { if (!S.rec) { card.classList.remove('mo'); card.innerHTML = ''; return; } f = find(S.rec.nodeId) || f; if (!f) return; }
     var n = f.node, key = n.id + '|' + (S.rec ? 'rec' : '') + '|' + (n.media || []).length + '|' + n.text;
     if (card.classList.contains('mo') && card.getAttribute('data-k') === key) return;
     card.setAttribute('data-k', key);
     card.innerHTML = '';
     var grip = h('button', { class: 'grip', 'aria-label': 'Kéo dời thẻ', title: 'Kéo dời thẻ' }, ic('grip'));
-    card.appendChild(h('div', { class: 'dau' }, h('b', null, 'Thêm vào ý “' + nhan(n) + '”'), grip));
+    card.appendChild(h('div', { class: 'dau' }, h('b', null, (S.wide ? 'Đã gắn vào ý “' : 'Thêm vào ý “') + nhan(n) + '”'), grip));
     if (S.rec) {
       S.recLbl = h('b', { class: 'dem' }, mmss((Date.now() - S.rec.t0) / 1000));
       card.appendChild(h('div', { class: 'thu' }, h('i', { class: 'do' }), 'Đang ghi', S.recLbl,
@@ -743,7 +761,7 @@
         h('button', { class: 'cbtn xanh', onclick: function () { stopRec(true); } }, ic('dung'), 'Dừng & lưu')));
     } else {
       function cp(icon, label, fn) { return h('button', { class: 'cchip', 'aria-label': label, title: label, onpointerdown: function (e) { e.preventDefault(); }, onclick: fn }, ic(icon)); }
-      card.appendChild(h('div', { class: 'cchips' },
+      if (!S.wide) card.appendChild(h('div', { class: 'cchips' },
         cp('mic', 'Ghi âm', function () { startRec(n.id); }),
         cp('anh', 'Ảnh', function () { commitEdit(); S.fileFor = n.id; S.fileAnh.click(); }),
         cp('video', 'Video', function () { commitEdit(); S.fileFor = n.id; S.fileVideo.click(); }),

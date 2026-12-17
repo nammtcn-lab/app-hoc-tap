@@ -387,3 +387,9 @@ h1.tde{font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:700;letter-sp
 .ga-ta{position:absolute;display:none;z-index:2;border:0;outline:0;resize:none;overflow:hidden;margin:0;font-weight:600;transform-origin:0 0;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-appearance:none;appearance:none}
 .ga-ta.mo{display:block}
+
+/* iPad / máy tính: 5 nút gắn vào ý nằm trên thanh (ngang) hoặc cột dọc sát mép phải (màn hẹp) */
+.sd-gan{display:flex;align-items:center;flex:none}
+.sd-gan .tb{color:var(--xanh)}
+.sd-gan.doc{position:fixed;z-index:29;right:max(10px,env(safe-area-inset-right));top:calc(var(--t2) + 4px);flex-direction:column;padding:5px 4px;gap:2px;border-radius:26px}
+.sd.rong .sd-card .cds{margin-top:2px}
