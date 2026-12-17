@@ -397,3 +397,27 @@ h1.tde{font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:700;letter-sp
 .sd .tb.nghe,.ga-mic.nghe{background:#fee2e2;color:var(--do);animation:nhay 1s infinite}
 .ga-mic{position:absolute;z-index:3;display:none;width:38px;height:38px;border-radius:50%;background:#fff;color:#2b3642;border:1px solid var(--vien);box-shadow:0 3px 10px rgba(22,32,44,.25);align-items:center;justify-content:center}
 .ga-mic.mo{display:flex}
+
+/* ---------- Đồng bộ: chấm tình trạng ở nút logo, nhóm Đồng bộ trong menu, thẻ đăng nhập ---------- */
+.logo{position:relative}
+html[data-db] .logo::after{content:"";position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;border:2px solid #fff;background:#9aa4b1}
+html[data-db=xong] .logo::after{background:var(--la)}
+html[data-db=dang] .logo::after{background:#f59e0b}
+html[data-db=mat] .logo::after{background:#9aa4b1}
+html[data-db=loi] .logo::after{background:var(--do)}
+.menu.codb{min-width:270px;max-width:calc(100vw - 28px);max-height:calc(100vh - var(--top) - var(--bar) - 20px);overflow:auto}
+.menu .cham{width:10px;height:10px;border-radius:50%;flex:none;background:#9aa4b1;margin:0 7px}
+.menu .cham.xong{background:var(--la)}.menu .cham.dang{background:#f59e0b}.menu .cham.loi{background:var(--do)}
+.menu .dbtt{background:var(--bat);padding-top:8px;padding-bottom:8px;margin:2px 0}
+.menu .dbtt span,.menu .dbdong{display:flex;flex-direction:column;gap:2px;min-width:0}
+.menu .dbtt b,.menu .dbdong b{font-weight:600;font-size:15px}
+.menu .dbtt small,.menu .dbdong small{font-size:12px;color:var(--phu);line-height:1.35;max-width:230px}
+.menu .dbdong{padding:8px 12px 8px 46px;border-bottom:1px solid #eef1f5}
+.db p{margin:0 0 12px;color:#3a4553;line-height:1.45;font-size:15px}
+.db p.nho{font-size:13px;color:var(--phu);margin:8px 2px 14px}
+.db p.bao{color:var(--do);font-size:14px;margin:10px 2px 0;min-height:0}
+.db p.bao:empty{display:none}
+.db .btn.rong{display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin-top:10px}
+.db .btn[disabled]{opacity:.6}
+.db .inp.ma{font-size:22px;letter-spacing:.3em;text-align:center;font-weight:600}
+.db .lk{display:block;margin:12px auto 0;color:var(--xanh);font-size:14px;padding:6px 10px}

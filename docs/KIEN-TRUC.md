@@ -51,3 +51,13 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Thẻ "Thêm vào ý" chỉ còn biểu tượng; bàn phím điện thoại bật thì thẻ ngồi ngay trên bàn phím (visualViewport).
 - Bảng nhập (`App.ui.sheet` có ô input): iPad nằm trên cùng, có nút ✕; đã gõ thì chạm ra ngoài không tắt.
 - Còn nợ (đợt 2): xem ảnh tràn màn hình dùng toàn bộ công cụ ghi chú của Quicknote, thay nút thêm ảnh bằng công cụ cắt ảnh (crop).
+
+## Đồng bộ 3 máy qua Supabase, đợt 1 (17/12/2026)
+- `js/dong-bo.js` (nạp ngay sau `kho.js`): đăng nhập bằng mã email, đẩy / kéo qua REST của Supabase, không thư viện ngoài. Địa chỉ dự án và khoá công khai nằm ở biến `SB` đầu tệp; để trống khoá thì mục Đồng bộ ẩn hẳn, app chạy như cũ. Bảng và quyền: `cong-cu/supabase-dong-bo.sql`.
+- Kho chung là bảng `apphoc_muc`, mỗi dòng một mục: `khoa:<id>`, `buoc:<id>`, `anh:<mã ảnh>`, `meta:thu-tu` (thứ tự khoá), `may:<mã máy>`. Xoá = dòng có `xoa = true`. `last` (Học tiếp) là của riêng từng máy, không đồng bộ.
+- `App.save()` vẫn là cách lưu duy nhất. Sau mỗi lần lưu, `App.dongBo.daLuu()` soi khoá / bước nào đổi, 3 giây sau đẩy lên. Kéo về lúc mở app, lúc quay lại tab, mỗi phút một lần. Hai máy sửa cùng một bước: bản sửa sau cùng (theo đồng hồ máy) được giữ.
+- Khi nhận dữ liệu từ kho, code thay nội dung bên trong đối tượng cũ (`chep`) chứ không thay đối tượng, rồi gọi `App.ghi()` (lưu xuống máy, không báo ngược lại cho đồng bộ) và `App.render(true)` khi Nam không gõ dở.
+- Ảnh nhỏ 520px: trong bộ nhớ Node vẫn có `img` / `img0` là dataURL để vẽ ngay. Khi lưu, mỗi ảnh có mã `imgK` / `img0K`, dataURL cất trong IndexedDB `hoc-media` theo mã đó, localStorage chỉ còn mã. `App.san` là lời hứa nạp ảnh xong lúc mở app, `app.js` chờ nó rồi mới vẽ. API: `App.anhNho.lay / dien / dung / nhan` (đừng nhầm với `App.anh.open` của công cụ ghi chú ảnh).
+- Chấm tình trạng: thuộc tính `data-db` trên thẻ `html` (`xong`, `dang`, `mat`, `loi`), CSS vẽ chấm ở `.logo::after`.
+- Còn nợ: chưa dọn ảnh không còn ý nào dùng; ảnh lớn, ghi âm, lịch sử 30 ngày là đợt 2.
+- Tự thử: máy chủ giả Supabase bằng Node + Playwright, ghi đè địa chỉ kho bằng `localStorage['hoc.sb'] = {url, khoa}`.

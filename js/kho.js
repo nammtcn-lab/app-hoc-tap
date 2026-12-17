@@ -80,6 +80,7 @@
   }
   App.mau = mau;
 
+  var laMau = false;
   function nap() {
     try {
       var s = localStorage.getItem(KEY);
@@ -88,18 +89,114 @@
         if (d && Array.isArray(d.courses) && d.steps) return d;
       }
     } catch (e) { console.warn('Không đọc được dữ liệu', e); }
+    laMau = true;
     return mau();
   }
 
-  App.data = nap();
-  App.save = function () {
-    try { localStorage.setItem(KEY, JSON.stringify(App.data)); }
+  /* ---------- Ảnh nhỏ (bản 520px) nằm trong IndexedDB, không còn nằm trong localStorage ----------
+     Trong bộ nhớ, Node vẫn có img / img0 là dataURL như cũ để vẽ ngay.
+     Khi lưu: mỗi ảnh có một mã (imgK / img0K), dataURL cất vào IndexedDB theo mã đó,
+     localStorage chỉ giữ mã. Ảnh nào chưa cất xong thì vẫn để nguyên trong localStorage, không mất. */
+  var TRUONG = ['img', 'img0'];
+  var anhKho = {};  // mã -> dataURL đã nằm chắc trong IndexedDB
+  var anhCho = {};  // mã -> dataURL đang cất dở
+  function coAnh(k) { return anhKho[k] !== undefined ? anhKho[k] : anhCho[k]; }
+  function duyet(fn) {
+    var st = App.data.steps;
+    Object.keys(st).forEach(function (id) {
+      (function w(n) { if (!n) return; fn(n); (n.children || []).forEach(w); })(st[id].root);
+    });
+  }
+  function thay(k, v) {
+    if ((k === 'img' || k === 'img0') && this[k + 'K'] && anhKho[this[k + 'K']] !== undefined) return undefined;
+    return v;
+  }
+  function soatAnh() {
+    var moi = [];
+    duyet(function (n) {
+      TRUONG.forEach(function (f) {
+        var kf = f + 'K', v = n[f], k = n[kf];
+        if (!v) { if (k && coAnh(k) !== undefined) delete n[kf]; return; } // ảnh đã bị gỡ khỏi ý
+        if (typeof v !== 'string' || v.slice(0, 5) !== 'data:') return;
+        if (k && coAnh(k) === v) return;
+        var k2 = null;
+        TRUONG.forEach(function (g) { var kk = n[g + 'K']; if (g !== f && kk && coAnh(kk) === v) k2 = kk; });
+        if (!k2) { k2 = 'k' + App.uid(); anhCho[k2] = v; moi.push(k2); }
+        n[kf] = k2;
+      });
+    });
+    return moi;
+  }
+  var tGon;
+  function ghiMay() {
+    try { localStorage.setItem(KEY, JSON.stringify(App.data, thay)); }
     catch (e) { console.warn('Không lưu được', e); }
+  }
+  function catAnh(k) {
+    return App.media.put(k, anhCho[k]).then(function () {
+      if (anhCho[k] === undefined) return;
+      anhKho[k] = anhCho[k]; delete anhCho[k];
+      clearTimeout(tGon); tGon = setTimeout(ghiMay, 300);
+    }).catch(function () {});
+  }
+  /* ghi xuống máy, không báo cho phần đồng bộ (dùng khi vừa nhận dữ liệu từ kho chung) */
+  App.ghi = function () {
+    var moi = soatAnh();
+    ghiMay();
+    moi.forEach(catAnh);
+    return moi;
   };
+  App.save = function () {
+    var moi = App.ghi();
+    if (App.dongBo && App.dongBo.daLuu) App.dongBo.daLuu(moi);
+  };
+  App.anhNho = {
+    lay: coAnh,
+    /* điền dataURL vào các ý chỉ có mã; trả về danh sách mã còn thiếu */
+    dien: function () {
+      var thieu = {};
+      duyet(function (n) {
+        TRUONG.forEach(function (f) {
+          var k = n[f + 'K']; if (!k || n[f]) return;
+          var v = coAnh(k);
+          if (v !== undefined) n[f] = v; else thieu[k] = 1;
+        });
+      });
+      return Object.keys(thieu);
+    },
+    /* mọi mã ảnh đang được dùng */
+    dung: function () {
+      var o = {};
+      duyet(function (n) { TRUONG.forEach(function (f) { if (n[f + 'K']) o[n[f + 'K']] = 1; }); });
+      return Object.keys(o);
+    },
+    /* nhận ảnh từ kho chung */
+    nhan: function (k, v) {
+      if (coAnh(k) !== undefined || typeof v !== 'string') return;
+      anhCho[k] = v; catAnh(k);
+    }
+  };
+  /* dấu vân tay của khoá + bước, để biết máy này còn nguyên 2 khoá mẫu hay Nam đã ghi gì chưa */
+  function bam() {
+    var s = JSON.stringify({ c: App.data.courses, s: App.data.steps }, function (k, v) { return k === 'img' || k === 'img0' ? undefined : v; });
+    var x = 5381;
+    for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0;
+    return s.length + ':' + x;
+  }
+  App.conMau = function () {
+    try { return localStorage.getItem('hoc.mau') === bam(); } catch (e) { return false; }
+  };
+
+  App.data = nap();
   App.reset = function () {
+    if (App.dongBo && App.dongBo.dangNhap && App.dongBo.dangNhap()) {
+      App.ui.confirm('Máy này đang đồng bộ. Đăng xuất khỏi máy này trước (nút logo), rồi mới xoá về mẫu, để kho chung và các máy khác không bị xoá theo.', 'Đã hiểu', function () {});
+      return;
+    }
     try { localStorage.removeItem(KEY); } catch (e) {}
     App.data = mau();
     App.save();
+    try { localStorage.setItem('hoc.mau', bam()); } catch (e) {}
     if (App.go) App.go('#/');
   };
 
@@ -152,4 +249,16 @@
       });
     }
   };
+
+  /* lúc mở app: lấy ảnh nhỏ từ IndexedDB điền vào các ý, xong mới vẽ màn hình (App.san) */
+  App.san = (function () {
+    var ks = App.anhNho.dung();
+    return Promise.all(ks.map(function (k) {
+      return App.media.get(k).then(function (v) { if (typeof v === 'string') anhKho[k] = v; }).catch(function () {});
+    })).then(function () {
+      App.anhNho.dien();
+      App.ghi(); // máy cũ: chuyển ảnh đang nằm trong localStorage sang IndexedDB
+      if (laMau) { try { localStorage.setItem('hoc.mau', bam()); } catch (e) {} }
+    }).catch(function (e) { console.warn('Không nạp được ảnh', e); });
+  })();
 })();

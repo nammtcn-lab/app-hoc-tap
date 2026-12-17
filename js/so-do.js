@@ -892,7 +892,7 @@
       }
       nodes.forEach(function (n) { f.node.children.push(n); last = n; });
       S.sel = last.id; S.part = 'anh'; save(); render();
-      try { if (JSON.stringify(App.data).length > 4200000) toast('Máy sắp đầy chỗ lưu thử, nên bớt ảnh.'); } catch (e) {}
+      try { if ((localStorage.getItem('hoc.v1') || '').length > 4200000) toast('Máy sắp đầy chỗ lưu thử, nên bớt ảnh.'); } catch (e) {}
     }).catch(function () { toast('Không đọc được ảnh này.'); });
   }
   function onPaste(e) {

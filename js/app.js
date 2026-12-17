@@ -204,12 +204,14 @@
       { icon: 'undo', label: 'Khôi phục từ file', fn: khoiPhuc }
     ]);
     var m = document.querySelector('.menu'); if (m) m.classList.add('trai');
+    if (m && App.dongBo && App.dongBo.vaoMenu) App.dongBo.vaoMenu(m);
   }
   function saoLuu() {
     var d = new Date(), ten = 'hoc-va-day-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.json';
     var a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(App.data)], { type: 'application/json' })), download: ten });
     document.body.appendChild(a); a.click(); a.remove();
   }
+  App.saoLuu = saoLuu;
   function khoiPhuc() {
     var inp = h('input', { type: 'file', accept: '.json,application/json' });
     inp.addEventListener('change', function () {
@@ -577,5 +579,8 @@
   }
 
   window.addEventListener('hashchange', function () { App.render(); });
-  document.addEventListener('DOMContentLoaded', function () { App.render(); });
+  document.addEventListener('DOMContentLoaded', function () {
+    // chờ ảnh nhỏ nạp xong từ IndexedDB rồi mới vẽ
+    (App.san || Promise.resolve()).then(function () { App.render(); if (App.dongBo && App.dongBo.batDau) App.dongBo.batDau(); });
+  });
 })();
