@@ -35,6 +35,13 @@
   var MQ = window.matchMedia('(min-width:760px)');
   var MAU = ['vang', 'hong', 'ngoc'];
   var S = null;
+  // Lịch sử hoàn tác giữ theo từng bước, sống qua lần vẽ lại màn (đồng bộ về, đổi bước rồi quay lại). Chỉ giữ 3 bước mở gần nhất cho nhẹ máy.
+  var UNDO = {}, UNDO_THU = [];
+  function lichSu(id) {
+    UNDO_THU = UNDO_THU.filter(function (x) { return x !== id; }); UNDO_THU.push(id);
+    while (UNDO_THU.length > 3) delete UNDO[UNDO_THU.shift()];
+    return (UNDO[id] = (UNDO[id] || []).filter(function (u) { return typeof u === 'string' || !u.xong; }));
+  }
   var CHEP = null; // nhánh vừa chép / cắt: { goc: JSON của nhánh, so: số ý, txt: bản chữ, ghi: đã ghi được vào bộ nhớ tạm của máy }
 
   /* ---------- tiện ích ---------- */
@@ -101,7 +108,7 @@
     step.root = step.root || newNode({ text: step.title });
     prune(step.root);
     if (App.dongBo && App.dongBo.taiTruoc) App.dongBo.taiTruoc(step); // ghi âm thu ở máy khác: tải sẵn về
-    S = { el: el, step: step, off: [], undo: [], sel: null, editing: null, btn: {},
+    S = { el: el, step: step, off: [], undo: lichSu(stepId), sel: null, editing: null, btn: {},
       mode: ls('hoc.mode') === 'dan' ? 'dan' : 'so', cardOn: ls('hoc.card') !== '0',
       view: { x: 0, y: 0, k: 1 }, wide: MQ.matches, rec: null, needFit: true };
     build();
@@ -343,15 +350,29 @@
   function undo() {
     if (!S.undo.length) return;
     S.editing = null;
-    var u = S.undo.pop();
-    if (typeof u !== 'string') { // lần chuyển nhánh sang bước khác: gỡ nhánh khỏi bước nhận rồi mới trả bước này về như cũ
-      var d = App.data.steps[u.sid], q = d && d.root && find(u.nid, d.root);
-      if (q && q.parent) q.parent.children.splice(q.index, 1);
-      u = u.root;
-    }
-    S.step.root = JSON.parse(u);
+    var u;
+    do { u = S.undo.pop(); } while (u && typeof u !== 'string' && u.xong); // lần chuyển đã được hoàn tác từ bước bên kia rồi thì bỏ qua
+    if (!u) { updateUI(); return; }
+    var cu = document.querySelector('.sd-toast.nut'); if (cu) cu.remove(); // dòng báo có nút Hoàn tác của lần trước không còn đúng nữa
+    if (typeof u !== 'string') traVe(u); else S.step.root = JSON.parse(u);
     if (S.sel && !find(S.sel)) S.sel = null;
     save(); render();
+  }
+
+  /* hoàn tác một lần chuyển nhánh sang bước khác. Bấm ở bước gửi hay bước nhận đều được: nhánh (kể cả phần đã sửa thêm) về lại đúng chỗ cũ.
+     Lịch sử của bước bên kia được xoá, vì các bản chụp cũ ở đó không còn khớp (hoàn tác tiếp sẽ làm mất hoặc nhân đôi nhánh). */
+  function traVe(u) {
+    var st = App.data.steps, d = st[u.sid], src = st[u.tu], q = d && d.root && find(u.nid, d.root);
+    u.xong = true;
+    if (!q || !q.parent || !src || !src.root) { toast('Nhánh không còn ở bước kia nên không đưa về được.'); return; }
+    q.parent.children.splice(q.index, 1);
+    var p = find(u.pid, src.root), cha = p ? p.node : src.root;
+    cha.children = cha.children || [];
+    cha.children.splice(Math.min(u.idx, cha.children.length), 0, q.node);
+    var kia = S.step.id === u.tu ? u.sid : u.tu;
+    if (UNDO[kia]) UNDO[kia].length = 0;
+    if (S.step.id === u.tu) S.sel = u.nid;
+    else toast('Đã đưa nhánh về bước ' + src.num + '.', [{ label: 'Mở bước ' + src.num, fn: function () { App.go('#/buoc/' + u.tu); } }]);
   }
 
   /* ---------- phần tử 1 ý (dùng cho cả sơ đồ và dàn ý) ---------- */
@@ -929,20 +950,22 @@
     commitEdit();
     var f = find(id), dich = App.data.steps[sid];
     if (!f || !f.parent || !dich || sid === S.step.id) return;
-    var truoc = JSON.stringify(S.step.root), n;
-    if (part) { n = newNode(layKhoi(f.node, part)); if (blank(f.node)) f.parent.children.splice(f.index, 1); }
+    var n, u = { tu: S.step.id, sid: sid, pid: f.parent.id, idx: f.index, xong: false };
+    if (part) { n = newNode(layKhoi(f.node, part)); if (blank(f.node)) f.parent.children.splice(f.index, 1); else u.idx++; }
     else { n = f.node; f.parent.children.splice(f.index, 1); }
+    u.nid = n.id;
     dich.root = dich.root || newNode({ text: dich.title });
     dich.root.children = dich.root.children || [];
     dich.root.children.push(n);
-    var u = { root: truoc, sid: sid, nid: n.id };
+    // cùng một dấu mốc nằm trong lịch sử của cả hai bước: mở bước nào bấm hoàn tác cũng đưa được nhánh về
     S.undo.push(u); if (S.undo.length > 40) S.undo.shift();
+    if (UNDO_THU.indexOf(sid) < 0) lichSu(sid); else UNDO[sid] = UNDO[sid] || [];
+    UNDO[sid].push(u); UNDO_THU = UNDO_THU.filter(function (x) { return x !== S.step.id; }).concat(S.step.id);
     S.sel = find(id) ? id : f.parent.id;
     save(); render(); // hai bước cùng đổi: phần đồng bộ tự thấy và đẩy cả hai
-    var ctx = S;
     toast('Đã chuyển ' + (1 + count(n)) + ' ý sang bước ' + dich.num + '.', [
       { label: 'Mở bước ' + dich.num, fn: function () { App.go('#/buoc/' + sid); } },
-      { label: 'Hoàn tác', fn: function () { if (S === ctx && S.undo[S.undo.length - 1] === u) undo(); else toast('Đã có thay đổi khác sau đó, Nam kéo nhánh về lại giúp nhé.'); } }
+      { label: 'Hoàn tác', fn: function () { if (S && !u.xong && S.undo[S.undo.length - 1] === u) undo(); else if (!u.xong) toast('Đã có thay đổi khác sau đó, Nam bấm nút hoàn tác trên thanh nhé.'); } }
     ]);
   }
   function moSangBuoc() {
