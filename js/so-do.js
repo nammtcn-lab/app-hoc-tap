@@ -165,11 +165,11 @@
       var ds = h('nav', { class: 'sd-ds' + (ls('hoc.ds') === '1' ? ' mo' : '') },
         h('a', { class: 'sd-khoa', href: '#/khoa/' + st.courseId }, ic('back'), h('b', null, c ? c.name : 'Khoá học')));
       (c ? c.stages : []).forEach(function (sg, i) {
-        ds.appendChild(h('div', { class: 'tn' }, 'Chặng ' + (i + 1) + ' · ' + sg.name));
+        ds.appendChild(h('div', { class: 'tn' }, h('span', null, 'Chặng ' + (i + 1) + ' · ' + sg.name), App.quanLy.nutChang(c.id, sg.id)));
         sg.steps.forEach(function (sid) {
           var s = d.steps[sid]; if (!s) return;
           ds.appendChild(h('a', { class: 'sd-b' + (sid === st.id ? ' on' : ''), href: '#/buoc/' + sid, 'data-sid': sid, draggable: 'false' },
-            h('span', { class: 'so' + (s.status === 'xong' ? ' xong' : '') }, s.num), h('span', { class: 't' }, s.title)));
+            h('span', { class: 'so' + (s.status === 'xong' ? ' xong' : '') }, s.num), h('span', { class: 't' }, s.title), App.quanLy.nutBuoc(sid)));
         });
       });
       function moDs(on) {
@@ -1575,19 +1575,11 @@
     if (CHEP) nhanh.push({ icon: 'plus', label: 'Dán thành bước mới', fn: danBuocMoi });
     if (fs && fs.parent) nhanh.push({ icon: 'sang', label: nh ? 'Chuyển ' + S.nhom.length + ' ý sang bước…' : 'Chuyển sang bước…', fn: moSangBuoc });
     App.ui.menu(nhanh.concat(S.mode === 'so' ? [{ icon: 'fit', label: 'Vừa màn hình', fn: function () { fit(); } }] : []).concat([
-      { icon: 'edit', label: 'Đổi tên bước', fn: function () { App.ui.prompt('Đổi tên bước', 'Tên bước', st.title, function (v) { st.title = v; delete st.chuaTen; App.save(); App.render(true); }); } },
+      { icon: 'edit', label: 'Đổi tên bước', fn: function () { App.ui.prompt('Đổi tên bước', 'Tên bước', st.title, function (v) { if (st.root && st.root.text === st.title) st.root.text = v; st.title = v; delete st.chuaTen; App.save(); App.render(true); }); } },
       { icon: 'check', label: (st.status === 'xong' ? '● ' : '') + 'Đã hiểu', fn: tt('xong') },
       { icon: 'swap', label: (st.status === 'dang' ? '● ' : '') + 'Đang học', fn: tt('dang') },
       { icon: 'layers', label: (st.status === 'chua' ? '● ' : '') + 'Chưa học', fn: tt('chua') },
-      { icon: 'trash', label: 'Xoá bước này', danger: true, fn: function () {
-        App.ui.confirm('Xoá bước “' + st.title + '” cùng toàn bộ ý, ảnh, ghi âm trong đó?', 'Xoá bước', function () {
-          d.courses.forEach(function (c) { c.stages.forEach(function (sg) { sg.steps = sg.steps.filter(function (x) { return x !== st.id; }); }); });
-          Object.keys(d.steps).forEach(function (k) { d.steps[k].links = (d.steps[k].links || []).filter(function (l) { return l.to !== st.id; }); });
-          delete d.steps[st.id];
-          if (d.last && d.last.stepId === st.id) d.last = null;
-          App.save(); App.go('#/khoa/' + st.courseId);
-        }, true);
-      } }
+      { icon: 'trash', label: 'Xoá bước này', danger: true, fn: function () { App.quanLy.xoaBuoc(st.id); } }
     ]));
   }
 })();

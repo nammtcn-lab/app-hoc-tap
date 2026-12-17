@@ -477,3 +477,12 @@ html[data-db=loi] .logo::after{background:var(--do)}
 .db .lsd b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .db .lsd small{font-size:12px;color:var(--phu);line-height:1.35}
 .db .lsd .btn{height:38px;padding:0 14px;flex:none;font-size:14px}
+
+/* nút ⋯ nhỏ trên dòng bước và tên chặng (đổi tên, đổi thứ tự, xoá) */
+.ql{flex:none;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#9aa4b1;margin:-4px -4px -4px 0}
+.ql .ic{width:18px;height:18px}
+.ql:hover,.ql:active{background:#eef1f5;color:var(--chu)}
+.sd-ds .tn,.chang .tn{display:flex;align-items:center;gap:4px}
+.sd-ds .tn>span,.chang .tn>span{flex:1;text-align:left}
+.tn .ql{width:26px;height:26px;margin:-6px 0}
+.buoc .ql{margin-left:4px}

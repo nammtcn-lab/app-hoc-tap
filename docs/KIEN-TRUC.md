@@ -104,3 +104,9 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Bước chưa đặt tên: `step.chuaTen = true`, tên tạm "Bước mới" (`taoBuoc()`, thêm vào cuối chặng cuối, số bước = số lớn nhất + 1). `nhanTen(step, nodes)`: nhánh đầu tiên dán / chuyển vào bước còn trống sẽ cho bước cái tên; ý chỉ có chữ thì thành luôn ý gốc, ý có ảnh / ghi âm thì chỉ cho mượn tên và nằm dưới ý gốc. Đổi tên bước bằng tay thì bỏ cờ `chuaTen`.
 - Dòng "+ Bước mới" cuối bảng bước (`.sd-b.moi`, `data-sid = MOI`): bấm = tạo bước trống rồi mở; thả nhánh vào = `chuyenBuoc(ids, MOI)`. Bảng "Chuyển sang bước…" cũng có dòng này; menu ⋯ có "Dán thành bước mới" (`danBuocMoi`) khi đang có nhánh đã chép.
 - Hoàn tác lần chuyển mà ý đã thành ý gốc của bước mới: `traVe()` trả ý về (kèm màu, đậm cũ trong `u.goc`), bước kia quay lại là bước trống chưa đặt tên (không tự xoá bước).
+
+## Quản lý bước và chặng tại chỗ (17/12/2026)
+- Nằm trong `js/app.js`, dùng chung cho trang lộ trình và bảng bước của sơ đồ: `App.quanLy.nutBuoc(sid)` / `nutChang(courseId, stageId)` trả về nút ⋯ nhỏ (`.ql`), bấm mở menu ngay cạnh nút (`menuTai`).
+- Bước: đổi tên (ý gốc đang mang tên bước thì đổi theo), đổi số, đưa lên / xuống (hết chặng thì sang chặng kề), xoá. Xoá bước có ý thì hỏi lại; xoá xong có dòng báo `App.ui.bao` kèm nút Hoàn tác (trả lại bước, chỗ cũ và các mối nối). Xoá bước đang mở thì nhảy sang bước kề.
+- Chặng: đổi tên, đưa lên / xuống, xoá (có bước bên trong thì hỏi lại, không hoàn tác).
+- Menu ⋯ "Xoá bước này" trong sơ đồ gọi chung `App.quanLy.xoaBuoc`.
