@@ -24,7 +24,8 @@
     text: '<path d="M5 5h14"/><path d="M12 5v15"/>',
     eraser: '<path d="M20 20H8l-5-5a2 2 0 010-2.800L13 2.400a2 2 0 012.800 0l5.200 5.200a2 2 0 010 2.800L11 20"/><path d="M6 11l7 7"/>',
     xoa: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
-    grip: '<path d="M5 8h14M5 12h14M5 16h14"/>'
+    grip: '<path d="M5 8h14M5 12h14M5 16h14"/>',
+    micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M9 21h6"/>'
   };
   function ic(n) { return h('span', { class: 'ic', html: '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>' }); }
   function uid() { return App.uid(); }
@@ -209,7 +210,19 @@
     var cv = h('canvas', { class: 'ga-cv' }), ctx = cv.getContext('2d'), DPR = Math.min(3, window.devicePixelRatio || 1);
     var ta = h('textarea', { class: 'ga-ta', rows: '1', spellcheck: 'false' });
     var bar = h('div', { class: 'ga-bar pill' }), opts = h('div', { class: 'ga-opts pill' }), cropBar = h('div', { class: 'ga-crop pill' });
-    var root = h('div', { class: 'ga' }, cv, ta, bar, opts, cropBar);
+    var mic = h('button', { class: 'ga-mic', 'aria-label': 'Đọc thành chữ (mic)', title: 'Đọc thành chữ (mic)' }, ic('micro'));
+    mic.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+    mic.addEventListener('click', function () {
+      if (App.noi.dang()) { App.noi.stop(); return; }
+      if (!S.edit) return;
+      var o = S.edit.o, base = ta.value; if (base && !/\s$/.test(base)) base += ' ';
+      mic.classList.add('nghe');
+      App.noi.start(function (fin, it) {
+        if (!S.edit || S.edit.o !== o) { App.noi.stop(); return; }
+        ta.value = base + (fin + it).replace(/^\s+/, ''); o.text = ta.value; placeTA(); draw();
+      }, function () { mic.classList.remove('nghe'); });
+    });
+    var root = h('div', { class: 'ga' }, cv, ta, mic, bar, opts, cropBar);
     var btn = {};
     function tb(name, icon, label, fn) {
       var b = h('button', { class: 'tb', 'aria-label': label, title: label, onclick: function () { fn(); } }, ic(icon));
@@ -428,7 +441,7 @@
       ta.style.fontSize = Math.max(16, fs) + 'px';
       ta.style.transform = 'scale(' + k + ')';
       ta.style.left = (v.tx + o.x * v.s) + 'px'; ta.style.top = (v.ty + o.y * v.s) + 'px';
-      ta.style.width = (Math.max(b.w, o.size * 4) * v.s / k) + 'px';
+      ta.style.width = (Math.min(Math.max(o.w, o.size * 4), Math.max(b.w + o.size * 0.9, o.size * 4)) * v.s / k) + 'px';
       ta.style.padding = (b.pad * v.s / k) + 'px';
       ta.style.lineHeight = '1.28';
       ta.style.borderRadius = (o.size * 0.4 * v.s / k) + 'px';
@@ -436,6 +449,9 @@
       ta.style.color = o.color; ta.style.textAlign = o.align === 'center' ? 'center' : 'left';
       ta.style.boxShadow = o.bd ? '0 0 0 2px ' + o.bd : '0 0 0 2px rgba(37,99,235,.6)';
       ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px';
+      var showMic = App.noi.co && window.innerWidth >= 760; // máy tính / iPad: nút mic ngay dưới ô chữ
+      mic.classList.toggle('mo', showMic);
+      if (showMic) { mic.style.left = ta.style.left; mic.style.top = (v.ty + o.y * v.s + ta.offsetHeight * k + 8) + 'px'; }
     }
     ta.addEventListener('input', function () { if (!S.edit) return; S.edit.o.text = ta.value; placeTA(); draw(); });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); finishEdit(); } e.stopPropagation(); });
@@ -443,6 +459,7 @@
     function finishEdit() {
       if (!S.edit) return;
       var e = S.edit, o = e.o; S.edit = null;
+      if (App.noi.dang()) App.noi.stop(); mic.classList.remove('mo');
       delete o.hide; o.text = ta.value.replace(/\s+$/, '');
       ta.classList.remove('mo'); ta.blur();
       if (!o.text) objs = objs.filter(function (x) { return x !== o; }); // chữ trống thì bỏ
@@ -451,7 +468,7 @@
       ui();
     }
     function cancelEdit() {
-      var e = S.edit; S.edit = null; ta.classList.remove('mo'); ta.blur();
+      var e = S.edit; S.edit = null; ta.classList.remove('mo'); ta.blur(); if (App.noi.dang()) App.noi.stop(); mic.classList.remove('mo');
       var d = JSON.parse(e.before); objs = d.o; crop = d.c; ui();
     }
 
