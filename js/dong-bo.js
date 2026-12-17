@@ -6,7 +6,7 @@
 
   /* Địa chỉ dự án và khoá CÔNG KHAI (publishable / anon). Khoá này để lộ trong trang web được,
      dữ liệu được khoá ở phía máy chủ (RLS). Để trống khoá = tắt hẳn phần đồng bộ. */
-  var SB = { url: '', khoa: '' };
+  var SB = { url: 'https://obtbtcresjvgwrddrljg.supabase.co', khoa: 'sb_publishable_zmbtgzpi7eg9HgZZq7L4Ag_T5jL699N' };
   try { var ghiDe = JSON.parse(localStorage.getItem('hoc.sb') || 'null'); if (ghiDe && ghiDe.url) SB = ghiDe; } catch (e) {} // chỉ để tự kiểm thử
 
   var BANG = '/rest/v1/apphoc_muc';
