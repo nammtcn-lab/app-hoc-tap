@@ -247,6 +247,13 @@
           q.onerror = function () { no(q.error); };
         });
       });
+    },
+    /* như get, nhưng máy này chưa có thì tải từ kho chung về (ảnh lớn, ghi âm của máy khác). Trả null nếu không đâu có. */
+    lay: function (id) {
+      return App.media.get(id).catch(function () { return null; }).then(function (b) {
+        if (b || !App.dongBo || !App.dongBo.taiTep) return b;
+        return App.dongBo.taiTep(id);
+      });
     }
   };
 

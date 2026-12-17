@@ -1,4 +1,4 @@
-/* Đồng bộ qua Supabase (đợt 1): đăng nhập bằng email + mật khẩu (Supabase không cho sửa mẫu thư gửi mã nếu chưa nối SMTP riêng), đẩy / kéo khoá học, bước, sơ đồ ý, ảnh nhỏ.
+/* Đồng bộ qua Supabase (đợt 1 + đợt 2: ảnh lớn, ghi âm, lịch sử 30 ngày ở nửa dưới tệp): đăng nhập bằng email + mật khẩu (Supabase không cho sửa mẫu thư gửi mã nếu chưa nối SMTP riêng), đẩy / kéo khoá học, bước, sơ đồ ý, ảnh nhỏ.
    Chưa đăng nhập thì tệp này không làm gì, app chạy y như cũ và dữ liệu chỉ nằm trên máy.
    Bảng và quyền ở cong-cu/supabase-dong-bo.sql. Không dùng thư viện ngoài, gọi thẳng REST của Supabase. */
 (function () {
@@ -184,8 +184,10 @@
       }
       if (st.ban[k] > r.luc_may) return; // máy này sửa sau, giữ bản của máy này (sẽ đẩy lên)
       var dl = r.xoa ? null : r.du_lieu, c = dl ? chuan(dl) : undefined;
+      var thua = st.ban[k];
       delete st.ban[k];
       if (snap[k] === c) return;
+      if (thua && (r.loai === 'khoa' || r.loai === 'buoc')) catLichSu(r.loai, r.id, 'may', thua); // máy này sửa dở mà thua bản mới hơn: cất vào lịch sử
       datMuc(r.loai, r.id, dl);
       doi = true;
     });
@@ -362,7 +364,7 @@
       if (!m || Date.now() - m.luc > 30 * 60000) { st.may[mayId()] = { ten: tenMay(), luc: Date.now() }; st.ban['may:' + mayId()] = Date.now(); cat(); }
       st.lanCuoi = Date.now(); cat();
       dangChay = false;
-      if (Object.keys(st.ban).length || chayLai) { chayLai = false; datTT('dang'); hen(800); } else datTT('xong');
+      if (Object.keys(st.ban).length || chayLai) { chayLai = false; datTT('dang'); hen(800); } else { xongChua(); soatTep(); }
     }).catch(function (e) {
       dangChay = false; chayLai = false;
       if (e.hoi) { datTT('dang'); hoiGop(); return; }
@@ -376,11 +378,279 @@
     });
   }
 
+  /* ---------- đợt 2: ảnh lớn (bản 1600px) và ghi âm lên kho tệp ----------
+     Mỗi tệp nằm ở thùng `apphoc`, đường dẫn <mã tài khoản>/<mã tệp>. Video không đẩy lên (Nam dán link YouTube).
+     st.tep = { mã: 1 } là các tệp đã chắc chắn nằm trên kho. Máy khác cần tệp nào thì tải về lúc mở (App.media.lay). */
+  var THUNG = 'apphoc', TOI_DA = 50 * 1048576;
+  var tep = { cho: [], dang: null, pt: 0, boQua: {}, lan: {}, tat: '', daLiet: false, dangSoat: false, soatLai: false, tHen: null, ve: {} };
+  function daCo() { return st.tep || (st.tep = {}); }
+  function duongTep(id) { return '/storage/v1/object/' + THUNG + '/' + st.phien.uid + '/' + encodeURIComponent(id); }
+  function tepCuaY(n) {
+    var ids = [];
+    if (n.imgId) ids.push(n.imgId);
+    if (n.imgAnn) ids.push(n.imgAnn);
+    (n.media || []).forEach(function (m) { if (m.kind === 'audio') ids.push(m.id); });
+    return ids;
+  }
+  function tepDung() {
+    var o = {}, s = App.data.steps;
+    Object.keys(s).forEach(function (id) {
+      (function w(n) { if (!n) return; tepCuaY(n).forEach(function (t) { o[t] = 1; }); (n.children || []).forEach(w); })(s[id].root);
+    });
+    return o;
+  }
+  function tatKho() { tep.tat = 'Kho tệp chưa bật'; tep.tatLuc = Date.now(); }
+  function tuoiPhien() { return st.phien.het - Date.now() < 60000 ? lamMoi() : Promise.resolve(); }
+  /* hỏi kho xem đã có những tệp nào (một lần mỗi lần mở app), để khỏi tải lên lại sau khi đăng xuất rồi đăng nhập */
+  function lietKe() {
+    if (tep.daLiet) return Promise.resolve();
+    var co = daCo();
+    function trang(n) {
+      return goiCo('/storage/v1/object/list/' + THUNG, { method: 'POST', body: { prefix: st.phien.uid + '/', limit: 1000, offset: n, sortBy: { column: 'name', order: 'asc' } } }).then(function (ds) {
+        (ds || []).forEach(function (x) { if (x && x.name && x.id) co[x.name] = 1; });
+        if (ds && ds.length === 1000) return trang(n + 1000);
+      });
+    }
+    return trang(0).then(function () { tep.daLiet = true; cat(); });
+  }
+  function loiKhoTep(e) { // kho tệp chưa bật (chưa chạy tệp SQL đợt 2): ngừng thử, không báo đỏ, phần chữ vẫn đồng bộ như đợt 1
+    var m = (e && e.message) || '';
+    return /bucket not found/i.test(m) || /row-level security/i.test(m) || (e && (e.ma === 403 || e.code === '403' || e.code === '404' && /bucket/i.test(m)));
+  }
+  /* soi các ý xem tệp nào có trên máy này mà chưa lên kho, xếp vào hàng chờ */
+  function soatTep() {
+    if (tep.tat && Date.now() - tep.tatLuc > 600000) { tep.tat = ''; tep.daLiet = false; } // 10 phút thử lại một lần, phòng khi Nam vừa bật kho
+    if (!st.phien || !st.moc || tep.tat) return;
+    if (tep.dangSoat) { tep.soatLai = true; return; }
+    var co = daCo(), dung = tepDung(), trongHang = {};
+    tep.cho.forEach(function (x) { trongHang[x] = 1; });
+    tep.cho = tep.cho.filter(function (x) { return dung[x]; }); // ý đã bị xoá thì thôi không tải nữa
+    var ung = Object.keys(dung).filter(function (id) { return !co[id] && !trongHang[id] && tep.dang !== id && !tep.boQua[id]; });
+    if (!ung.length) { veNhan(); chayTep(); return; }
+    tep.dangSoat = true;
+    Promise.all(ung.map(function (id) {
+      return App.media.get(id).then(function (b) { return b && typeof b !== 'string' && b.size ? { id: id, co: b.size } : null; }).catch(function () { return null; });
+    })).then(function (ds) {
+      var coTrenMay = ds.filter(Boolean);
+      ung.forEach(function (id, i) { if (!ds[i]) tep.boQua[id] = 1; }); // không có trên máy này: tệp của máy khác
+      if (!coTrenMay.length) return;
+      var p = navigator.onLine === false ? Promise.resolve() : lietKe().catch(function (e) { if (loiKhoTep(e)) tatKho(); });
+      return p.then(function () {
+        coTrenMay.forEach(function (x) {
+          if (co[x.id]) return;
+          if (x.co > TOI_DA) { tep.boQua[x.id] = 1; return; }
+          if (tep.cho.indexOf(x.id) < 0) tep.cho.push(x.id);
+        });
+      });
+    }).catch(function () {}).then(function () {
+      tep.dangSoat = false;
+      if (tep.soatLai) { tep.soatLai = false; soatTep(); return; }
+      veNhan(); chayTep();
+    });
+  }
+  function guiTep(id, blob) {
+    return tuoiPhien().then(function () {
+      return new Promise(function (ok, no) {
+        var x = new XMLHttpRequest();
+        x.open('POST', SB.url + duongTep(id));
+        x.setRequestHeader('apikey', SB.khoa);
+        x.setRequestHeader('Authorization', 'Bearer ' + st.phien.at);
+        x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+        x.setRequestHeader('cache-control', 'max-age=31536000');
+        x.upload.onprogress = function (e) { if (e.lengthComputable) { tep.pt = Math.min(99, Math.round(e.loaded / e.total * 100)); veNhan(); } };
+        x.onerror = x.ontimeout = function () { no(Loi('Mất mạng', { mang: true })); };
+        x.onload = function () {
+          var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
+          var ma = x.status, code = j && String(j.statusCode || j.code || '');
+          if (ma >= 200 && ma < 300) return ok();
+          if (ma === 409 || code === '409' || (j && /duplicate|already exists/i.test((j.error || '') + (j.message || '')))) return ok(); // đã có trên kho
+          no(Loi((j && (j.message || j.error)) || ('Lỗi ' + ma), { ma: ma, code: code }));
+        };
+        x.send(blob);
+      });
+    });
+  }
+  function chayTep() {
+    if (!st.phien || tep.dang || tep.tat) { xongChua(); return; }
+    if (!tep.cho.length) { xongChua(); return; }
+    if (navigator.onLine === false) { veNhan(); return; }
+    var id = tep.cho[0], thuLai = false, giu = false;
+    tep.dang = id; tep.pt = 0; veNhan(); xongChua();
+    App.media.get(id).then(function (blob) {
+      if (!blob || typeof blob === 'string') { tep.boQua[id] = 1; return; }
+      return guiTep(id, blob).catch(function (e) {
+        if (e.ma !== 401 && e.code !== '401') throw e;
+        return lamMoi().then(function () { return guiTep(id, blob); });
+      }).then(function () { daCo()[id] = 1; cat(); });
+    }).catch(function (e) {
+      if (e && e.hetPhien) { datTT('loi', e.message); giu = true; return; }
+      if (loiKhoTep(e)) { tatKho(); giu = true; return; } // giữ trong hàng chờ, bật kho xong sẽ lên
+      if (e && (e.ma === 413 || e.code === '413')) { tep.boQua[id] = 1; return; }
+      thuLai = true;
+      if (!(e && e.mang)) console.warn('Tải tệp lên lỗi', id, e);
+    }).then(function () {
+      tep.dang = null; tep.pt = 0;
+      if (thuLai) { // để cuối hàng, thử lại sau, mỗi lần chờ lâu hơn (tối đa 5 phút)
+        tep.lan[id] = (tep.lan[id] || 0) + 1;
+        tep.cho.push(tep.cho.shift());
+        clearTimeout(tep.tHen); tep.tHen = setTimeout(chayTep, Math.min(300000, 5000 * Math.pow(2, tep.lan[id] - 1)));
+        veNhan(); xongChua(); return;
+      }
+      if (giu) { veNhan(); xongChua(); return; }
+      tep.cho = tep.cho.filter(function (x) { return x !== id; });
+      veNhan(); chayTep();
+    });
+  }
+  /* chấm ở nút logo: còn tệp đang tải thì vẫn vàng */
+  function xongChua() {
+    if (!st.phien || dangChay || tt === 'loi' || tt === 'mat') return;
+    var con = Object.keys(st.ban).length || (!tep.tat && (tep.cho.length || tep.dang));
+    datTT(con ? 'dang' : 'xong');
+  }
+  /* nhãn trên ý: đang tải lên bao nhiêu phần trăm, hoặc chờ có mạng */
+  function nhanTep(ids) {
+    if (!st.phien || !ids || !ids.length) return '';
+    var cho = false;
+    for (var i = 0; i < ids.length; i++) {
+      if (tep.dang === ids[i]) return 'Đang tải lên ' + tep.pt + '%';
+      if (tep.cho.indexOf(ids[i]) >= 0) cho = true;
+    }
+    if (!cho) return '';
+    if (tep.tat) return 'Chờ kho tệp';
+    return navigator.onLine === false ? 'Chờ có mạng' : 'Chờ tải lên';
+  }
+  function veNhan() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tl]'), function (e) {
+      var t = nhanTep(e.getAttribute('data-tl').split(' '));
+      if (e.textContent !== t) e.textContent = t;
+    });
+    var m = document.querySelector('.menu .dbtt'); if (m) veTT(m);
+  }
+  /* máy này chưa có tệp: tải từ kho về, cất vào máy để lần sau mở ngay */
+  function taiTep(id) {
+    if (!st.phien || !SB.khoa || navigator.onLine === false) return Promise.resolve(null);
+    if (tep.ve[id]) return tep.ve[id];
+    function lay() {
+      return fetch(SB.url + '/storage/v1/object/authenticated/' + THUNG + '/' + st.phien.uid + '/' + encodeURIComponent(id), { headers: { apikey: SB.khoa, Authorization: 'Bearer ' + st.phien.at } });
+    }
+    tep.ve[id] = tuoiPhien().then(lay).then(function (r) {
+      if (r.status !== 401) return r;
+      return lamMoi().then(lay);
+    }).then(function (r) {
+      if (!r.ok) return null; // chưa có trên kho: máy đã chụp / thu chưa kịp tải lên
+      return r.blob().then(function (b) {
+        if (!b || !b.size) return null;
+        daCo()[id] = 1; cat();
+        return App.media.put(id, b).catch(function () {}).then(function () { return b; });
+      });
+    }).catch(function () { return null; }).then(function (b) { delete tep.ve[id]; return b; });
+    return tep.ve[id];
+  }
+  /* mở một bước: tải sẵn ghi âm của bước đó (nhẹ), để bấm là nghe được ngay. Ảnh nét thì tải lúc mở ảnh. */
+  function taiTruoc(step) {
+    if (!st.phien || !step || !step.root || navigator.onLine === false) return;
+    var ds = [];
+    (function w(n) { (n.media || []).forEach(function (m) { if (m.kind === 'audio') ds.push(m.id); }); (n.children || []).forEach(w); })(step.root);
+    ds.reduce(function (p, id) {
+      return p.then(function () { return App.media.get(id); }).then(function (b) { return b ? null : taiTep(id); }).catch(function () {});
+    }, Promise.resolve());
+  }
+
+  /* ---------- đợt 2: lịch sử 30 ngày ----------
+     Kho tự giữ bản cũ mỗi khi một khoá / bước bị thay hoặc bị xoá (trigger trong tệp SQL đợt 2).
+     Riêng trường hợp bản trên MÁY NÀY thua bản mới hơn từ kho thì máy tự gửi bản thua lên lịch sử. */
+  var LS = '/rest/v1/apphoc_lich_su';
+  function mucDL(loai, id) { return loai === 'khoa' ? khoaDL(id) : loai === 'buoc' ? App.data.steps[id] : null; }
+  function catLichSu(loai, id, nguon, luc) {
+    var dl = mucDL(loai, id);
+    if (!dl || !st.phien) return Promise.resolve();
+    return goiCo(LS, { method: 'POST', prefer: 'return=minimal', body: { loai: loai, id: id, du_lieu: JSON.parse(chuan(dl)), luc_may: luc || Date.now(), nguon: nguon } }).catch(function () {});
+  }
+  function gio(ms) {
+    var d = new Date(ms), n = new Date(), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    var ngay = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+    var cach = Math.round((ngay(n) - ngay(d)) / 86400000);
+    if (cach === 0) return hm + ' hôm nay';
+    if (cach === 1) return hm + ' hôm qua';
+    return hm + ' ngày ' + d.getDate() + '/' + (d.getMonth() + 1);
+  }
+  function demY(root) { var c = 0; (function w(n) { (n.children || []).forEach(function (x) { c++; w(x); }); })(root || {}); return c; }
+  function theLichSu(tatCa) {
+    var mo = tatCa ? null : buocDangMo();
+    var than = h('div', { class: 'db ls' }, h('p', { class: 'nho' }, 'Đang xem…'));
+    var s = App.ui.sheet(mo ? 'Lịch sử của bước này' : 'Lịch sử 30 ngày', than);
+    var q = LS + '?select=so,loai,id,luc_may,luu_luc,nguon,ten:du_lieu->>title,ten2:du_lieu->>name&user_id=eq.' + st.phien.uid +
+      (mo ? '&loai=eq.buoc&id=eq.' + encodeURIComponent(mo) : '') + '&order=luu_luc.desc&limit=' + (mo ? 60 : 150);
+    goiCo(q).then(function (rows) {
+      than.innerHTML = '';
+      than.appendChild(h('p', null, mo ? 'Các bản cũ của bước đang mở, mới nhất ở trên. Lấy lại bản nào thì bản hiện giờ được cất vào đây, đổi ý vẫn quay lại được.'
+        : 'Bản cũ của khoá và bước bị sửa đè hoặc bị xoá, giữ 30 ngày. Lấy lại bản nào thì bản hiện giờ được cất vào đây.'));
+      if (!rows || !rows.length) than.appendChild(h('p', { class: 'nho' }, mo ? 'Bước này chưa có bản cũ nào.' : 'Chưa có bản cũ nào.'));
+      (rows || []).forEach(function (r) {
+        var con = !!mucDL(r.loai, r.id);
+        var ten = (r.loai === 'khoa' ? 'Khoá: ' : 'Bước: ') + (r.ten || r.ten2 || '(chưa đặt tên)');
+        var vi = r.nguon === 'may' ? 'bản của một máy bị bản mới hơn thay' : r.nguon === 'lay-lai' ? 'cất trước khi lấy lại bản cũ' : con ? 'bị sửa đè' : 'bị xoá';
+        than.appendChild(h('div', { class: 'lsd' },
+          h('span', null, h('b', null, ten), h('small', null, 'Bản ghi lúc ' + gio(r.luc_may || Date.parse(r.luu_luc)) + ' · ' + vi + ' lúc ' + gio(Date.parse(r.luu_luc)))),
+          h('button', { class: 'btn', onclick: function () { layLai(r, s); } }, 'Lấy lại')));
+      });
+      if (mo) than.appendChild(h('button', { class: 'lk', onclick: function () { s.close(); setTimeout(function () { theLichSu(true); }, 220); } }, 'Xem lịch sử của mọi khoá và bước'));
+    }).catch(function (e) {
+      than.innerHTML = '';
+      var chua = e.ma === 404 || e.code === 'PGRST205' || e.code === '42P01';
+      than.appendChild(h('p', null, e.mang ? 'Đang mất mạng, lịch sử nằm trên kho chung nên cần có mạng mới xem được.'
+        : chua ? 'Kho chưa bật lịch sử. Cần chạy tệp SQL đợt 2 trên Supabase một lần.' : 'Chưa xem được lịch sử: ' + (e.message || 'có lỗi')));
+    });
+  }
+  function layLai(r, s) {
+    goiCo(LS + '?select=loai,id,du_lieu&so=eq.' + r.so).then(function (rows) {
+      var x = rows && rows[0]; if (!x || !x.du_lieu) throw Loi('Không còn bản này trong lịch sử.');
+      var dl = x.du_lieu, d = App.data;
+      if (x.loai === 'buoc' && !khoaDL(dl.courseId)) {
+        s.close();
+        App.ui.confirm('Khoá chứa bước này đã bị xoá. Nam tìm dòng “Khoá: …” trong lịch sử và lấy lại khoá, các bước của khoá sẽ về theo.', 'Đã hiểu', function () {});
+        return;
+      }
+      var moTa = x.loai === 'buoc' ? 'bước “' + (dl.title || '') + '” (' + demY(dl.root) + ' ý)' : 'khoá “' + (dl.name || '') + '”';
+      s.close();
+      App.ui.confirm('Lấy lại bản ghi lúc ' + gio(r.luc_may || Date.parse(r.luu_luc)) + ' của ' + moTa + '? Bản hiện giờ được cất vào lịch sử.', 'Lấy lại', function () {
+        var now = Date.now(), truoc = catLichSu(x.loai, x.id, 'lay-lai', now), thieu = [];
+        if (x.loai === 'khoa') (dl.stages || []).forEach(function (g) { (g.steps || []).forEach(function (id) { if (!d.steps[id]) thieu.push(id); }); });
+        // lấy lại khoá đã xoá: kéo theo bản mới nhất của từng bước đã mất
+        var buocCu = !thieu.length ? Promise.resolve([]) : goiCo(LS + '?select=id,du_lieu&user_id=eq.' + st.phien.uid + '&loai=eq.buoc&id=in.(' + thieu.map(encodeURIComponent).join(',') + ')&order=luu_luc.desc&limit=400');
+        truoc.then(function () { return buocCu; }).then(function (bs) {
+          var coKhoa = !!khoaDL(x.id);
+          datMuc(x.loai, x.id, dl);
+          st.ban[x.loai + ':' + x.id] = now;
+          if (x.loai === 'khoa') {
+            var xong = {};
+            (bs || []).forEach(function (b) { if (xong[b.id] || !b.du_lieu) return; xong[b.id] = 1; datMuc('buoc', b.id, b.du_lieu); st.ban['buoc:' + b.id] = now; });
+            var c = khoaDL(x.id); // bước nào không tìm lại được thì gỡ khỏi chặng, khỏi bấm vào ra màn trống
+            c.stages.forEach(function (g) { g.steps = (g.steps || []).filter(function (id) { return d.steps[id]; }); });
+            if (!coKhoa) st.ban['meta:thu-tu'] = now;
+          } else {
+            var k = khoaDL(dl.courseId), da = false; // bước đã xoá: gắn lại vào chặng cuối của khoá
+            k.stages.forEach(function (g) { if ((g.steps || []).indexOf(x.id) >= 0) da = true; });
+            if (!da) {
+              if (!k.stages.length) k.stages.push({ id: App.uid(), name: 'Lấy lại', steps: [] });
+              var cuoi = k.stages[k.stages.length - 1]; cuoi.steps = (cuoi.steps || []).concat([x.id]);
+              st.ban['khoa:' + k.id] = now;
+            }
+          }
+          App.anhNho.dien(); App.ghi(); snap = hienCo(); cat();
+          canVe = true; veLai();
+          datTT('dang');
+          (App.anhNho.dien().length ? keoAnhThieu() : Promise.resolve()).catch(function () {}).then(chay);
+        }).catch(function (e) { App.ui.confirm('Chưa lấy lại được: ' + (e.message || 'có lỗi'), 'Đã hiểu', function () {}); });
+      });
+    }).catch(function (e) { s.close(); App.ui.confirm('Chưa lấy lại được: ' + (e.message || 'có lỗi'), 'Đã hiểu', function () {}); });
+  }
+
   /* ---------- đăng nhập / đăng xuất ---------- */
   function vao(j) {
     // đăng nhập lại đúng tài khoản cũ (phiên hết hạn): giữ nguyên phần còn nợ chưa đẩy
     var cu = st.phien && st.phien.uid, moi = j.user && j.user.id;
-    if (!cu || cu !== moi) { st = { phien: null, moc: null, ban: {}, may: {}, lanCuoi: 0 }; snap = hienCo(); }
+    if (!cu || cu !== moi) { st = { phien: null, moc: null, ban: {}, may: {}, lanCuoi: 0 }; snap = hienCo(); tep.cho = []; tep.boQua = {}; tep.daLiet = false; tep.tat = ''; }
     delete st.het;
     datPhien(j);
     chay();
@@ -389,6 +659,7 @@
     var at = st.phien && st.phien.at;
     function xong() {
       st = { phien: null, moc: null, ban: {}, may: {}, lanCuoi: 0 }; cat(); snap = {}; choChon = null; clearTimeout(tHen);
+      clearTimeout(tep.tHen); tep.cho = []; tep.boQua = {}; tep.lan = {}; tep.tat = ''; tep.daLiet = false; veNhan();
       datTT('tat');
     }
     if (at) goi('/auth/v1/logout?scope=local', { method: 'POST', token: at }).catch(function () {});
@@ -418,13 +689,16 @@
   }
   function veTT(e) {
     var ten = { xong: 'Đã đồng bộ', dang: 'Đang đồng bộ', mat: 'Mất mạng, sẽ tự đẩy sau', loi: 'Có lỗi đồng bộ' }[tt] || 'Đồng bộ';
-    var no = Object.keys(st.ban).length;
-    var phu = tt === 'loi' ? loiGi : 'Lần cuối ' + luc(st.lanCuoi) + (no && tt !== 'xong' ? ' · còn ' + no + ' mục chờ đẩy' : '') + ' · bấm để đồng bộ ngay';
+    var no = Object.keys(st.ban).length, soTep = tep.tat ? 0 : tep.cho.length;
+    var phu = tt === 'loi' ? loiGi : 'Lần cuối ' + luc(st.lanCuoi) + (no && tt !== 'xong' ? ' · còn ' + no + ' mục chờ đẩy' : '') + (soTep ? ' · còn ' + soTep + ' ảnh, ghi âm chờ tải lên' : '') + ' · bấm để đồng bộ ngay';
     e.innerHTML = '';
     e.appendChild(h('i', { class: 'cham ' + tt }));
     e.appendChild(h('span', null, h('b', null, ten), h('small', null, phu)));
   }
-  function kichCo(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
+  function kichCo(b) {
+    if (b >= 1073741824) return (b / 1073741824).toFixed(2).replace('.', ',') + ' GB';
+    return b < 1048576 ? Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+  }
   function vaoMenu(m) {
     if (!SB.khoa) return;
     var moc = null;
@@ -435,19 +709,32 @@
       return;
     }
     m.classList.add('codb');
-    var b = h('button', { class: 'dbtt', onclick: function () { if (st.het) theDangNhap(); else chay(); } });
+    var b = h('button', { class: 'dbtt', onclick: function () { if (st.het) theDangNhap(); else { if (tep.tat) { tep.tat = ''; tep.daLiet = false; } chay(); } } });
     veTT(b); chen(b);
     var ids = Object.keys(st.may).sort(function (a, c) { return st.may[c].luc - st.may[a].luc; });
     var ds = ids.map(function (id) { return st.may[id].ten + (id === mayId() ? ' (máy này)' : ''); }).join(' · ') || tenMay() + ' (máy này)';
     chen(h('div', { class: 'dbdong' }, h('b', null, 'Máy đang đăng nhập'), h('small', null, ds)));
-    var dl = h('small', null, 'đang xem…');
-    chen(h('div', { class: 'dbdong' }, h('b', null, 'Dung lượng kho chung'), dl));
+    var dl = h('small', null, 'đang xem…'), thanh = h('i'), khung = h('div', { class: 'dbthanh' }, thanh), dl2 = h('small');
+    khung.style.display = 'none';
+    chen(h('div', { class: 'dbdong' }, h('b', null, 'Dung lượng kho chung'), khung, dl, dl2));
     goiCo('/rest/v1/rpc/apphoc_dung_luong', { method: 'POST', body: {} }).then(function (j) {
-      dl.textContent = 'Đã dùng ' + kichCo((j && j.byte) || 0) + ' · ' + ((j && j.anh) || 0) + ' ảnh nhỏ';
+      j = j || {};
+      var chu = 'Chữ và ảnh nhỏ ' + kichCo(j.byte || 0) + ' · ' + (j.anh || 0) + ' ảnh nhỏ';
+      if (j.kho_byte == null) { // kho chưa chạy tệp SQL đợt 2
+        dl.textContent = chu; dl2.textContent = 'Kho tệp cho ảnh lớn và ghi âm chưa bật, cần chạy tệp SQL đợt 2.'; return;
+      }
+      var GB = 1073741824, pt = j.kho_byte / GB * 100;
+      khung.style.display = '';
+      thanh.style.width = Math.max(pt ? 2 : 0, Math.min(100, pt)) + '%';
+      khung.className = 'dbthanh' + (pt >= 95 ? ' do' : pt >= 80 ? ' cam' : '');
+      dl.textContent = 'Ảnh lớn và ghi âm: đã dùng ' + kichCo(j.kho_byte) + ' trong 1 GB miễn phí · ' + (j.tep_so || 0) + ' tệp' +
+        (j.kho_byte - (j.tep_byte || 0) > 1048576 ? ' (tính cả tệp của Sổ tay online)' : '');
+      dl2.textContent = (pt >= 95 ? 'Kho sắp đầy, tệp mới có thể không lên được. ' : pt >= 80 ? 'Đã quá 80%, nên tính chuyện dọn bớt hoặc nâng gói. ' : '') + chu;
     }).catch(function () { dl.textContent = 'chưa xem được'; });
+    chen(h('button', { onclick: function () { App.ui.closeAll(); theLichSu(); } }, ico('undo'), 'Lịch sử 30 ngày'));
     m.appendChild(h('button', { class: 'do', onclick: function () {
       App.ui.closeAll();
-      var no = Object.keys(st.ban).length;
+      var no = Object.keys(st.ban).length + (tep.tat ? 0 : tep.cho.length);
       App.ui.confirm((no ? 'Còn ' + no + ' mục chưa kịp đẩy lên kho chung. ' : '') + 'Đăng xuất khỏi máy này? Dữ liệu vẫn nằm lại trên máy, chỉ ngừng đồng bộ. ' + (st.phien.email || ''), 'Đăng xuất', dangXuat, true);
     } }, ico('back'), 'Đăng xuất khỏi máy này'));
   }
@@ -495,7 +782,12 @@
       cat();
       if (tt !== 'mat' && tt !== 'loi') datTT('dang');
       hen(3000);
+      soatTep(); // ảnh lớn, ghi âm vừa thêm: xếp hàng tải lên, hiện nhãn trên ý ngay
     },
+    /* đợt 2 */
+    nhanTep: nhanTep,
+    taiTep: taiTep,
+    taiTruoc: taiTruoc,
     batDau: function () {
       h = App.h; ico = App.ico;
       if (!SB.khoa) return;
@@ -505,8 +797,8 @@
         datTT(Object.keys(st.ban).length ? 'dang' : 'xong');
         chay();
       }
-      window.addEventListener('online', function () { chay(); });
-      window.addEventListener('offline', function () { if (st.phien) datTT('mat'); });
+      window.addEventListener('online', function () { chay(); clearTimeout(tep.tHen); tep.tHen = setTimeout(chayTep, 1500); veNhan(); });
+      window.addEventListener('offline', function () { if (st.phien) datTT('mat'); veNhan(); });
       document.addEventListener('visibilitychange', function () { if (!document.hidden) chay(); });
       setInterval(function () { if (!document.hidden) chay(); }, 60000);
     }

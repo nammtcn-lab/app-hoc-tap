@@ -10,23 +10,23 @@
 <meta name="theme-color" content="#eceef1">
 <title>Học &amp; dạy</title>
 <link rel="icon" type="image/svg+xml" href="anh/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261217v">
+<link rel="stylesheet" href="style.css?v=20261217w">
 </head>
 <body>
 <div id="man"></div>
 <script>
 /* tự lấy bản mới: máy hay giữ trang cũ tới 10 phút, nên mỗi lần mở sẽ hỏi lại máy chủ số phiên bản, khác thì nạp lại ngay */
-var V='20261217v';
+var V='20261217w';
 try { fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
   var m = /var V='(\w+)'/.exec(t);
   if (m && m[1] !== V && !sessionStorage.getItem('hoc.ban.' + m[1])) { sessionStorage.setItem('hoc.ban.' + m[1], '1'); location.replace(location.pathname + '?v=' + m[1] + location.hash); }
 }).catch(function () {}); } catch (e) {}
 </script>
-<script src="js/kho.js?v=20261217v"></script>
-<script src="js/dong-bo.js?v=20261217v"></script>
-<script src="js/app.js?v=20261217v"></script>
-<script src="js/ban-do.js?v=20261217v"></script>
-<script src="js/ghi-chu-anh.js?v=20261217v"></script>
-<script src="js/so-do.js?v=20261217v"></script>
+<script src="js/kho.js?v=20261217w"></script>
+<script src="js/dong-bo.js?v=20261217w"></script>
+<script src="js/app.js?v=20261217w"></script>
+<script src="js/ban-do.js?v=20261217w"></script>
+<script src="js/ghi-chu-anh.js?v=20261217w"></script>
+<script src="js/so-do.js?v=20261217w"></script>
 </body>
 </html>

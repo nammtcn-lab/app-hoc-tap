@@ -70,3 +70,15 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Khối ảnh mang theo đủ các khoá trong `KHOI_ANH` (img, imgId, img0, imgK, img0K, ann, imgAnn). Thêm khoá ảnh mới cho Node thì phải thêm vào danh sách này.
 - Không đổi cấu trúc dữ liệu: mọi thao tác chỉ sửa cây `step.root` rồi `App.save()`, đồng bộ Supabase chạy như cũ.
 - Nút mic cạnh ý đang sửa (`S.ovM`, `.sd-ob.mic`): chỉ có ở iPad / máy tính (≥ 760px) và khi trình duyệt có đọc thành chữ. `posOv()` đặt nó ở mép dưới, lệch phải của khối chữ đang sửa; gọi cùng hàm `noi()` với nút mic trên thanh.
+
+## Đồng bộ đợt 2: ảnh lớn, ghi âm, dung lượng, lịch sử 30 ngày (17/12/2026)
+- Tất cả nằm ở nửa dưới `js/dong-bo.js`. Bảng, kho tệp và quyền: `cong-cu/supabase-dong-bo-dot-2.sql` (chạy sau tệp đợt 1). Kho chưa chạy tệp này thì phần chữ vẫn đồng bộ như đợt 1, menu logo báo "cần chạy tệp SQL đợt 2", ảnh lớn và ghi âm nằm chờ trong hàng.
+- Tệp đẩy lên: `imgId` (ảnh 1600px), `imgAnn` (ảnh đã ghi chú), ghi âm trong `media`. Video KHÔNG đẩy (Nam dán link YouTube). Nằm ở thùng `apphoc` của Supabase Storage, đường dẫn `<mã tài khoản>/<mã tệp>`, thùng kín, tối đa 50 MB một tệp.
+- Hàng chờ: `soatTep()` soi các ý sau mỗi lần lưu và sau mỗi vòng đồng bộ, tệp nào có trên máy mà chưa có trong `st.tep` thì xếp hàng; `chayTep()` gửi từng tệp bằng XMLHttpRequest để có phần trăm; lỗi thì để cuối hàng, thử lại thưa dần. Lần đầu mỗi phiên hỏi kho danh sách tệp đã có để khỏi gửi lại.
+- Nhãn trên ý: `so-do.js` chỉ đặt `<span class="tl" data-tl="mã tệp…">`, `dong-bo.js` tự điền chữ (`veNhan`). Ý có ảnh thì nhãn nằm trong góc dưới ảnh, ý thường thì ở góc trên phải.
+- Máy khác lấy tệp: `App.media.lay(id)` = có trên máy thì dùng, chưa có thì tải từ kho về rồi cất lại. Ghi âm của bước đang mở được tải sẵn (`taiTruoc`), ảnh nét tải lúc mở ảnh.
+- Ghi âm ưu tiên thu `audio/mp4` (AAC) để máy nào cũng phát được, không thu được mới dùng webm.
+- Thanh dung lượng: hàm `apphoc_dung_luong()` trả thêm `kho_byte` (mọi tệp trong dự án, vì 1 GB tính chung), `tep_byte`, `tep_so`.
+- Lịch sử: bảng `apphoc_lich_su`. Trigger trên `apphoc_muc` cất bản cũ khi khoá / bước bị thay hoặc xoá (đang gõ liên tục thì 10 phút một bản), tự dọn bản quá 30 ngày. Bản trên máy thua bản mới hơn từ kho thì máy tự gửi lên (`nguon = 'may'`). Lấy lại: `theLichSu` / `layLai`, bản hiện giờ được cất trước (`nguon = 'lay-lai'`).
+- Còn nợ: chưa dọn tệp trên kho khi ý bị xoá (dung lượng chỉ tăng); video không đồng bộ.
+- Tự thử: Supabase giả bằng Node (auth, bảng, lịch sử, kho tệp) + Playwright 3 cỡ máy; tệp SQL chạy thử trên Postgres 16 với schema `auth` / `storage` giả.
