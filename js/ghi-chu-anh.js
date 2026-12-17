@@ -192,7 +192,7 @@
   function open(node, cb) {
     cb = cb || {};
     var src0 = node.img0 || node.img;
-    (node.imgId ? App.media.get(node.imgId).catch(function () { return null; }) : Promise.resolve(null)).then(function (blob) {
+    (node.imgId ? App.media.lay(node.imgId).catch(function () { return null; }) : Promise.resolve(null)).then(function (blob) {
       return loadImage(blob ? URL.createObjectURL(blob) : src0).then(function (im) { return { im: im, blob: !!blob }; });
     }).then(function (r) { editor(node, r.im, r.blob, cb); }).catch(function () { if (cb.fail) cb.fail(); });
   }

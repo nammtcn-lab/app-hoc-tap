@@ -96,6 +96,7 @@
     var step = App.data.steps[stepId];
     step.root = step.root || newNode({ text: step.title });
     prune(step.root);
+    if (App.dongBo && App.dongBo.taiTruoc) App.dongBo.taiTruoc(step); // ghi âm thu ở máy khác: tải sẵn về
     S = { el: el, step: step, off: [], undo: [], sel: null, editing: null, btn: {},
       mode: ls('hoc.mode') === 'dan' ? 'dan' : 'so', cardOn: ls('hoc.card') !== '0',
       view: { x: 0, y: 0, k: 1 }, wide: MQ.matches, rec: null, needFit: true };
@@ -338,6 +339,16 @@
   }
 
   /* ---------- phần tử 1 ý (dùng cho cả sơ đồ và dàn ý) ---------- */
+  /* nhãn nhỏ trên ý: ảnh lớn / ghi âm đang tải lên kho chung bao nhiêu phần trăm, hoặc chờ có mạng (js/dong-bo.js tự cập nhật chữ) */
+  function nhanTep(n) {
+    if (!App.dongBo || !App.dongBo.nhanTep) return null;
+    var ids = [];
+    if (n.imgId) ids.push(n.imgId);
+    if (n.imgAnn) ids.push(n.imgAnn);
+    (n.media || []).forEach(function (m) { if (m.kind === 'audio') ids.push(m.id); });
+    if (!ids.length) return null;
+    return h('span', { class: 'tl', 'data-tl': ids.join(' ') }, App.dongBo.nhanTep(ids));
+  }
   function chips(n) {
     return (n.media || []).map(function (m) {
       var lab = m.kind === 'audio' ? mmss(m.dur) : m.kind === 'video' ? (m.dur ? mmss(m.dur) : 'video') : 'link';
@@ -470,6 +481,7 @@
             h('div', { class: 'kh anh' }, h('img', { src: n.img, alt: '', draggable: 'false' })),
             h('div', { class: 'kh chu' + (!n.text && !(n.media || []).length ? ' trong' : '') }, txEl(n), chips(n)))
         : h('div', { class: cls, 'data-id': n.id }, txEl(n), chips(n));
+      var tl = nhanTep(n); if (tl) (coAnh ? e.querySelector('.kh.anh') : e).appendChild(tl);
       S.world.appendChild(e); S.nodes[n.id] = e;
       (n.children || []).forEach(function (c) { mk(c, depth + 1); });
     })(S.step.root, 0);
@@ -759,7 +771,8 @@
           n.img ? h('img', { src: n.img, alt: '', onclick: function () { select(n.id, true); preview(n); } }) : null,
           tx,
           (n.media || []).length ? h('div', { class: 'mcs' }, chips(n).map(function (c) {
-            c.addEventListener('click', function () { select(n.id, true); playMedia(n, c.getAttribute('data-m')); }); return c; })) : null));
+            c.addEventListener('click', function () { select(n.id, true); playMedia(n, c.getAttribute('data-m')); }); return c; })) : null,
+          nhanTep(n)));
       r.addEventListener('click', function (e) { if (e.target === r || e.target.classList.contains('cham') || e.target.classList.contains('ob')) startEdit(n.id, true); });
       ol.appendChild(r);
       (n.children || []).forEach(function (c) { row(c, depth + 1); });
@@ -932,7 +945,8 @@
     var ctx = S;
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
       if (S !== ctx) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
-      var type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
+      // ưu tiên mp4 (AAC): máy nào cũng phát được, kể cả iPhone đời cũ; webm chỉ dùng khi trình duyệt không thu được mp4
+      var type = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
       var opt = { audioBitsPerSecond: 48000 }; if (type) opt.mimeType = type;
       var rec = new MediaRecorder(stream, opt), chunks = [];
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
@@ -972,16 +986,25 @@
       return;
     }
     if (m.kind === 'audio' && S.audio && S.audioId === mid && !S.audio.paused) { S.audio.pause(); mark(null); return; }
-    var ctx = S;
-    App.media.get(m.id).then(function (blob) {
+    var ctx = S, taiVe = false, coDB = App.dongBo && App.dongBo.dangNhap && App.dongBo.dangNhap();
+    // ghi âm thu ở máy khác: tải từ kho chung về rồi phát. Video không đồng bộ, chỉ có trên máy đã gắn.
+    var tChoTai = m.kind === 'audio' && coDB ? setTimeout(function () { taiVe = true; toast('Đang tải ghi âm về…'); }, 500) : null;
+    (m.kind === 'audio' ? App.media.lay(m.id) : App.media.get(m.id)).catch(function () { return null; }).then(function (blob) {
+      clearTimeout(tChoTai);
       if (S !== ctx) return;
-      if (!blob) { toast(m.kind === 'audio' ? 'Ghi âm mẫu, chưa có tiếng. Bấm Ghi âm để thu thật.' : 'Chưa có file video trên máy này.'); return; }
+      if (!blob) {
+        toast(m.kind !== 'audio' ? 'Video chỉ nằm trên máy đã gắn. Muốn xem ở máy khác thì dán link YouTube.'
+          : !coDB ? 'Ghi âm mẫu, chưa có tiếng. Bấm Ghi âm để thu thật.'
+          : navigator.onLine === false ? 'Ghi âm này chưa có trên máy, cần có mạng để tải về.'
+          : 'Ghi âm này chưa lên kho chung. Mở app trên máy đã thu, chờ chấm xanh.');
+        return;
+      }
       var url = URL.createObjectURL(blob);
       if (m.kind === 'video') { overlay(h('video', { src: url, controls: '', autoplay: '', playsinline: '' })); return; }
       if (S.audio) S.audio.pause();
       S.audio = new Audio(url); S.audioId = mid;
       S.audio.onended = function () { mark(null); };
-      S.audio.play().then(function () { mark(mid); }).catch(function () { toast('Không phát được ghi âm.'); });
+      S.audio.play().then(function () { mark(mid); }).catch(function () { toast(taiVe ? 'Đã tải về xong, bấm lần nữa để nghe.' : 'Không phát được ghi âm trên máy này.'); });
     });
     function mark(id) {
       if (!S) return;
@@ -1006,7 +1029,7 @@
     });
     document.body.appendChild(o);
     var big = n.imgAnn || (n.ann ? null : n.imgId); // đã ghi chú / cắt thì xem bản đã ghi chú
-    if (big) App.media.get(big).then(function (b) { if (b) im.src = URL.createObjectURL(b); }).catch(function () {});
+    if (big) App.media.lay(big).then(function (b) { if (b && im.isConnected) im.src = URL.createObjectURL(b); }).catch(function () {});
   }
   function xoaGhiChu(n) { delete n.ann; delete n.imgAnn; delete n.img0; }
   // tràn màn hình = màn ghi chú lên ảnh (bộ công cụ Quicknote + cắt ảnh), xem js/ghi-chu-anh.js

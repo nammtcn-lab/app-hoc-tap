@@ -421,3 +421,21 @@ html[data-db=loi] .logo::after{background:var(--do)}
 .db .btn[disabled]{opacity:.6}
 .db .inp.ma{font-size:22px;letter-spacing:.3em;text-align:center;font-weight:600}
 .db .lk{display:block;margin:12px auto 0;color:var(--xanh);font-size:14px;padding:6px 10px}
+
+/* ---------- Đồng bộ đợt 2: nhãn tải lên trên ý, thanh dung lượng, lịch sử 30 ngày ---------- */
+.tl{display:inline-block;font-size:11px;font-weight:600;line-height:1;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:999px;padding:3px 7px;white-space:nowrap;pointer-events:none}
+.tl:empty{display:none}
+.sd .nd>.tl{position:absolute;right:-6px;top:-11px;z-index:2}
+.sd .nd .kh.anh{position:relative}
+.sd .nd .kh.anh>.tl{position:absolute;left:8px;bottom:8px;z-index:2}
+.orow .ob>.tl{margin-top:4px}
+.menu .dbthanh{display:block;height:8px;border-radius:999px;background:#e4e8ee;overflow:hidden;margin:5px 0 3px;max-width:230px}
+.menu .dbthanh i{display:block;height:100%;border-radius:999px;background:var(--xanh)}
+.menu .dbthanh.cam i{background:#f59e0b}.menu .dbthanh.do i{background:var(--do)}
+.menu .dbdong small:empty{display:none}
+.db.ls{max-height:min(62vh,560px);overflow:auto;-webkit-overflow-scrolling:touch}
+.db .lsd{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #eef1f5}
+.db .lsd span{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.db .lsd b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db .lsd small{font-size:12px;color:var(--phu);line-height:1.35}
+.db .lsd .btn{height:38px;padding:0 14px;flex:none;font-size:14px}
