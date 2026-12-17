@@ -108,7 +108,7 @@
     step.root = step.root || newNode({ text: step.title });
     prune(step.root);
     if (App.dongBo && App.dongBo.taiTruoc) App.dongBo.taiTruoc(step); // ghi âm thu ở máy khác: tải sẵn về
-    S = { el: el, step: step, off: [], undo: lichSu(stepId), sel: null, editing: null, btn: {},
+    S = { el: el, step: step, off: [], undo: lichSu(stepId), sel: null, nhom: [], editing: null, btn: {},
       mode: ls('hoc.mode') === 'dan' ? 'dan' : 'so', cardOn: ls('hoc.card') !== '0',
       view: { x: 0, y: 0, k: 1 }, wide: MQ.matches, rec: null, needFit: true };
     build();
@@ -207,6 +207,9 @@
 
     S.vp = h('div', { class: 'sd-vp' });
     root.appendChild(S.vp);
+    S.chipSo = h('span');
+    S.chip = h('div', { class: 'sd-nhom' }, S.chipSo, h('small', null, 'kéo để dời · Delete để xoá'), h('button', { onclick: function () { boNhom(); } }, 'Thôi'));
+    root.appendChild(S.chip);
     S.card = h('div', { class: 'sd-card' });
     root.appendChild(S.card);
     S.mauPop = h('div', { class: 'sd-mau' },
@@ -231,6 +234,7 @@
   }
   function render() {
     S.mauPop.classList.remove('mo');
+    if (S.nhom.length) { S.nhom = S.mode === 'so' ? S.nhom.filter(function (id) { var f = find(id); return f && f.parent; }) : []; if (S.nhom.length < 2) S.nhom = []; }
     if (S.mode === 'dan') renderOutline(); else renderMap();
     updateUI();
     if (S.mode === 'so') { if (S.needFit) { fit(); S.needFit = false; } else keepVisible(); }
@@ -245,7 +249,9 @@
       b.che.setAttribute('data-m', S.mode); b.che.innerHTML = ''; b.che.appendChild(ic(S.mode === 'so' ? 'dan' : 'so'));
     }
     ['sua', 'dam', 'mau', 'kep', 'ra', 'vao', 'xoa', 'gMic', 'gAnh', 'gVideo', 'gLink', 'gChu'].forEach(function (k) { if (b[k]) b[k].disabled = !n; });
-    if (n) {
+    var nh = S.nhom.length > 1; // đang chọn nhiều ý: chỉ còn đậm, màu, xoá (và kéo, chép, cắt)
+    if (nh) ['sua', 'kep', 'ra', 'vao', 'gMic', 'gAnh', 'gVideo', 'gLink', 'gChu'].forEach(function (k) { if (b[k]) b[k].disabled = true; });
+    if (n && !nh) {
       var isRoot = !f.parent;
       b.xoa.disabled = isRoot;
       b.ra.disabled = isRoot || !f.parent || !find(f.parent.id).parent;
@@ -258,6 +264,7 @@
     if (b.to) { b.to.disabled = b.nho.disabled = S.mode !== 'so'; }
     if (!n) S.mauPop.classList.remove('mo');
     S.vp.classList.toggle('dan', S.mode === 'dan');
+    if (S.chip) { S.chip.classList.toggle('mo', nh); if (nh) S.chipSo.textContent = 'Đã chọn ' + S.nhom.length + ' ý'; }
     renderCard();
     posOv();
   }
@@ -266,6 +273,7 @@
   // part: với ý có ảnh, đang chọn khối 'anh' hay khối 'chu'
   function select(id, noScroll, part) {
     part = part || 'anh';
+    if (S.nhom.length) { S.nhom = []; S.sel = null; Array.prototype.forEach.call(S.vp.querySelectorAll('.nhom'), function (e) { e.classList.remove('nhom'); }); if (!id) updateUI(); }
     if (S.sel === id && S.part === part) return;
     S.sel = id; S.part = part;
     S.mauPop.classList.remove('mo');
@@ -275,7 +283,57 @@
     updateUI();
     if (!noScroll) keepVisible();
   }
+  /* ---------- chọn nhiều ý (máy tính: Shift / Ctrl bấm từng ý, Shift kéo khung) ---------- */
+  function dsChon() { return S.nhom.length > 1 ? S.nhom.slice() : S.sel ? [S.sel] : []; }
+  // bỏ ý nằm trong một ý khác cũng đang chọn (đi theo cha là đủ), bỏ ý gốc, xếp theo thứ tự trên sơ đồ
+  function ngon(ids) {
+    var out = [];
+    (function w(n, top) {
+      if (ids.indexOf(n.id) >= 0 && top) { out.push(n.id); return; }
+      (n.children || []).forEach(function (c) { w(c, true); });
+    })(S.step.root, false);
+    return out;
+  }
+  function datNhom(ids) {
+    ids = ids.filter(function (id, i) { var f = find(id); return f && f.parent && ids.indexOf(id) === i; });
+    S.nhom = ids.length > 1 ? ids : [];
+    S.sel = ids.length ? ids[ids.length - 1] : null; S.part = 'anh';
+    veNhom(); updateUI();
+  }
+  function veNhom() {
+    Object.keys(S.nodes || {}).forEach(function (id) {
+      S.nodes[id].classList.toggle('nhom', S.nhom.indexOf(id) >= 0);
+      S.nodes[id].classList.toggle('chon', !S.nhom.length && id === S.sel);
+    });
+  }
+  function themBot(id) { // Shift / Ctrl bấm: thêm ý vào nhóm, bấm lần nữa thì bớt ra
+    var f = find(id); if (!f || !f.parent) return;
+    var ds = dsChon().filter(function (x) { var q = find(x); return q && q.parent; }), i = ds.indexOf(id);
+    if (i >= 0) ds.splice(i, 1); else ds.push(id);
+    datNhom(ds);
+  }
+  function boNhom() { if (!S.nhom.length) return false; var giu = S.sel; S.nhom = []; S.sel = null; veNhom(); select(giu, true); return true; }
+  function chonCon() {
+    var f = S.sel && find(S.sel); if (!f || !(f.node.children || []).length) return;
+    if (S.mode !== 'so') setMode('so');
+    datNhom(f.node.children.map(function (c) { return c.id; }));
+    if (S.nhom.length < 2) toast('Ý này chỉ có một ý con, Nam kéo thẳng ý con đó là được.');
+  }
+  function moveNhieu(ids, tid, how) {
+    ids = ngon(ids);
+    var t = find(tid);
+    if (!t || !ids.length || ids.some(function (id) { return inside(find(id).node, tid); })) return;
+    pushUndo();
+    var nodes = ids.map(function (id) { return find(id).node; });
+    ids.forEach(function (id) { var f = find(id); f.parent.children.splice(f.index, 1); });
+    t = find(tid);
+    if (how === 'con' || !t.parent) nodes.forEach(function (n) { t.node.children.push(n); });
+    else Array.prototype.splice.apply(t.parent.children, [t.index + (how === 'sau' ? 1 : 0), 0].concat(nodes));
+    S.nhom = ids.length > 1 ? ids : []; S.sel = ids[ids.length - 1]; save(); render();
+  }
+
   function add(kind) {
+    S.nhom = [];
     commitEdit();
     var root = S.step.root, f = (S.sel && find(S.sel)) || find(root.id);
     pushUndo();
@@ -286,6 +344,16 @@
     startEdit(n.id);
   }
   function del() {
+    if (S.nhom.length > 1) {
+      var ids = ngon(S.nhom), tong = 0;
+      ids.forEach(function (id) { tong += 1 + count(find(id).node); });
+      App.ui.confirm('Xoá ' + ids.length + ' ý đã chọn' + (tong > ids.length ? ' cùng ' + (tong - ids.length) + ' ý con của chúng?' : '?'), 'Xoá', function () {
+        S.editing = null; pushUndo();
+        ids.forEach(function (id) { var q = find(id); if (q && q.parent) q.parent.children.splice(q.index, 1); });
+        S.nhom = []; S.sel = null; save(); render();
+      }, true);
+      return;
+    }
     var f = S.sel && find(S.sel);
     if (!f || !f.parent) return;
     function go() {
@@ -322,7 +390,10 @@
   }
   function toggleBold() {
     var f = S.sel && find(S.sel); if (!f) return;
-    pushUndo(); f.node.bold = !f.node.bold; save(); refreshNode(f.node);
+    pushUndo();
+    var dam = !f.node.bold;
+    dsChon().forEach(function (id) { var q = find(id); if (q) { q.node.bold = dam; refreshNode(q.node); } });
+    save();
   }
   function toggleMau(btn) {
     var p = S.mauPop;
@@ -334,8 +405,9 @@
   function setMau(m) {
     var f = S.sel && find(S.sel); if (!f) return;
     pushUndo();
-    if (m) f.node.color = m; else delete f.node.color;
-    save(); S.mauPop.classList.remove('mo'); refreshNode(f.node);
+    S.mauPop.classList.remove('mo');
+    dsChon().forEach(function (id) { var q = find(id); if (!q) return; if (m) q.node.color = m; else delete q.node.color; refreshNode(q.node); });
+    save();
   }
   function refreshNode(n) {
     // đổi kiểu dáng mà không dựng lại (giữ con trỏ khi đang gõ)
@@ -362,16 +434,20 @@
   /* hoàn tác một lần chuyển nhánh sang bước khác. Bấm ở bước gửi hay bước nhận đều được: nhánh (kể cả phần đã sửa thêm) về lại đúng chỗ cũ.
      Lịch sử của bước bên kia được xoá, vì các bản chụp cũ ở đó không còn khớp (hoàn tác tiếp sẽ làm mất hoặc nhân đôi nhánh). */
   function traVe(u) {
-    var st = App.data.steps, d = st[u.sid], src = st[u.tu], q = d && d.root && find(u.nid, d.root);
+    var st = App.data.steps, d = st[u.sid], src = st[u.tu], ve = [];
     u.xong = true;
-    if (!q || !q.parent || !src || !src.root) { toast('Nhánh không còn ở bước kia nên không đưa về được.'); return; }
-    q.parent.children.splice(q.index, 1);
-    var p = find(u.pid, src.root), cha = p ? p.node : src.root;
-    cha.children = cha.children || [];
-    cha.children.splice(Math.min(u.idx, cha.children.length), 0, q.node);
+    if (d && d.root && src && src.root) u.ds.forEach(function (o) {
+      var q = find(o.nid, d.root); if (!q || !q.parent) return;
+      q.parent.children.splice(q.index, 1);
+      var p = find(o.pid, src.root), cha = p ? p.node : src.root;
+      cha.children = cha.children || [];
+      cha.children.splice(Math.min(o.idx, cha.children.length), 0, q.node);
+      ve.push(o.nid);
+    });
+    if (!ve.length) { toast('Nhánh không còn ở bước kia nên không đưa về được.'); return; }
     var kia = S.step.id === u.tu ? u.sid : u.tu;
     if (UNDO[kia]) UNDO[kia].length = 0;
-    if (S.step.id === u.tu) S.sel = u.nid;
+    if (S.step.id === u.tu) { S.nhom = ve.length > 1 ? ve : []; S.sel = ve[ve.length - 1]; }
     else toast('Đã đưa nhánh về bước ' + src.num + '.', [{ label: 'Mở bước ' + src.num, fn: function () { App.go('#/buoc/' + u.tu); } }]);
   }
 
@@ -512,7 +588,7 @@
     (function mk(n, depth) {
       var coAnh = !!(n.img && depth);
       var cls = 'nd' + (depth === 0 ? ' goc' : '') + (n.color ? ' m-' + n.color : '') + (n.bold ? ' dam' : '') +
-        (coAnh ? ' co-anh' + (n.txPos === 'tren' ? ' tx-tren' : '') : '') + (S.sel === n.id ? ' chon' + (S.part === 'chu' ? ' p-chu' : '') : '');
+        (coAnh ? ' co-anh' + (n.txPos === 'tren' ? ' tx-tren' : '') : '') + (S.nhom.indexOf(n.id) >= 0 ? ' nhom' : S.sel === n.id && !S.nhom.length ? ' chon' + (S.part === 'chu' ? ' p-chu' : '') : '');
       // ý có ảnh: ảnh vuông và chữ là 2 khối riêng trong cùng một ý
       var e = coAnh
         ? h('div', { class: cls, 'data-id': n.id },
@@ -543,7 +619,7 @@
   }
   function posOv() {
     if (!S || !S.ovR || S.mode !== 'so' || !S.ovR.parentNode) return;
-    var e = S.sel && S.nodes && S.nodes[S.sel], f = e && find(S.sel);
+    var e = S.nhom.length < 2 && S.sel && S.nodes && S.nodes[S.sel], f = e && find(S.sel);
     var im = f && S.part !== 'chu' && !S.editing && e.querySelector('.kh.anh');
     S.ovR.style.display = f ? '' : 'none';
     S.ovB.style.display = f && f.parent ? '' : 'none';
@@ -670,10 +746,11 @@
       if (x.troi) clearInterval(x.troi);
       if (x.ghost) x.ghost.remove();
       if (x.el) { x.el.classList.remove('rung', 'keo', 'dang-keo'); x.el.style.transform = ''; }
-      if (S.nodes && S.nodes[x.id]) S.nodes[x.id].classList.remove('dang-keo');
+      Array.prototype.forEach.call(S.vp.querySelectorAll('.dang-keo'), function (q) { q.classList.remove('dang-keo'); });
       xoaCho();
     }
     S.huyKeo = function () { // Esc: bỏ lần kéo đang dở
+      if (g && g.type === 'khung') { g.o.remove(); S.nhom = g.goc.length > 1 ? g.goc : []; veNhom(); g.type = 'bo'; g.moved = true; return true; }
       if (!g || (g.type !== 'drag' && g.type !== 'swap')) return false;
       thoiKeo(g); g.type = 'bo'; g.moved = true; return true;
     };
@@ -691,12 +768,13 @@
       }
       var nd = e.target.closest('.nd'), mc = e.target.closest('.mc');
       g = { type: nd ? 'node' : 'pan', id: nd && nd.getAttribute('data-id'), m: mc && mc.getAttribute('data-m'),
-        x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, pid: e.pointerId, cham: e.pointerType !== 'mouse' };
+        x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, pid: e.pointerId, cham: e.pointerType !== 'mouse',
+        them: e.shiftKey || e.ctrlKey || e.metaKey, khung: e.shiftKey && !nd };
       var kh = nd && e.target.closest('.kh'), f0 = nd && find(g.id);
       g.part = kh ? (kh.classList.contains('chu') ? 'chu' : 'anh') : null;
       // ý có cả ảnh lẫn chữ: giữ một khối cho rung lên rồi kéo ra ngoài để tách riêng khối đó
       g.coTach = !!(kh && f0 && f0.node.img && String(f0.node.text || '').trim());
-      if (g.part === 'chu' || g.coTach) { // giữ khối chữ rồi kéo lên / xuống ngay trong ý = đổi chữ nằm trên hay dưới ảnh
+      if (!g.them && (g.part === 'chu' || g.coTach)) { // giữ khối chữ rồi kéo lên / xuống ngay trong ý = đổi chữ nằm trên hay dưới ảnh
         var g0 = g;
         g.lp = setTimeout(function () { if (g === g0 && !g0.moved && g0.type === 'node') { g0.type = 'swap'; g0.el = kh; kh.classList.add('rung'); } }, 450);
       }
@@ -734,16 +812,32 @@
       if (!g.moved) {
         g.moved = true;
         if (g.lp) clearTimeout(g.lp);
-        if (g.type === 'node' && g.id !== S.step.root.id) {
+        if (g.khung) { // Shift kéo từ chỗ trống: khung chọn nhiều ý
+          g.type = 'khung'; g.goc = dsChon();
+          g.o = h('div', { class: 'sd-khung' }); S.vp.parentNode.appendChild(g.o);
+        } else if (g.type === 'node' && g.id !== S.step.root.id) {
           var src = S.nodes[g.id];
           g.type = 'drag';
-          g.ghost = src.cloneNode(true); g.ghost.classList.add('ma');
+          if (S.nhom.length > 1 && S.nhom.indexOf(g.id) >= 0) g.nhom = ngon(S.nhom); // kéo một ý trong nhóm = kéo cả nhóm
+          g.ghost = src.cloneNode(true); g.ghost.classList.add('ma'); g.ghost.classList.remove('nhom');
+          if (g.nhom) { g.ghost.appendChild(h('b', { class: 'dem' }, String(g.nhom.length))); g.nhom.forEach(function (id) { S.nodes[id].classList.add('dang-keo'); }); }
           g.ghost.style.cssText = 'left:0;top:0;width:' + src.offsetWidth + 'px;transform-origin:0 0';
           S.vp.parentNode.appendChild(g.ghost); src.classList.add('dang-keo');
           g.troi = setInterval(troi, 16);
         } else g.type = 'pan';
       }
-      if (g.type === 'pan') {
+      if (g.type === 'khung') {
+        var x1 = Math.min(g.x0, e.clientX), x2 = Math.max(g.x0, e.clientX), y1 = Math.min(g.y0, e.clientY), y2 = Math.max(g.y0, e.clientY);
+        g.o.style.cssText = 'left:' + x1 + 'px;top:' + y1 + 'px;width:' + (x2 - x1) + 'px;height:' + (y2 - y1) + 'px';
+        var trongKhung = Object.keys(S.nodes).filter(function (id) {
+          if (id === S.step.root.id) return false;
+          var r = S.nodes[id].getBoundingClientRect();
+          return r.left < x2 && r.right > x1 && r.top < y2 && r.bottom > y1;
+        });
+        g.goc.forEach(function (id) { if (trongKhung.indexOf(id) < 0) trongKhung.unshift(id); });
+        g.ds = trongKhung;
+        Object.keys(S.nodes).forEach(function (id) { S.nodes[id].classList.toggle('nhom', trongKhung.indexOf(id) >= 0); S.nodes[id].classList.remove('chon'); });
+      } else if (g.type === 'pan') {
         S.view.x += e.clientX - g.lx; S.view.y += e.clientY - g.ly; applyView();
       } else if (g.type === 'drag') keoToi(e.clientX, e.clientY);
       g.lx = e.clientX; g.ly = e.clientY;
@@ -792,6 +886,7 @@
       if (!src || !S.pos) return null;
       Object.keys(S.pos).forEach(function (id) {
         if (!g.tach && inside(src.node, id)) return;
+        if (g.nhom && g.nhom.some(function (x) { return inside(find(x).node, id); })) return;
         var p = S.pos[id], dx = Math.max(p.x - wx, 0, wx - p.x - p.w), dy = Math.max(p.y - wy, 0, wy - p.y - p.h), d = Math.hypot(dx, dy);
         if (d < bd) { bd = d; best = id; }
       });
@@ -863,13 +958,16 @@
       if (gg.type === 'drag') {
         thoiKeo(gg);
         if (e.type !== 'pointerup') return;
-        if (gg.vungBuoc) { if (gg.buoc) chuyenBuoc(gg.id, gg.buoc, gg.tach); return; } // thả lên bảng mà không trúng bước nào: thôi
+        if (gg.vungBuoc) { if (gg.buoc) chuyenBuoc(gg.nhom || gg.id, gg.buoc, gg.tach); return; }
+        if (gg.nhom) { if (gg.tgt) moveNhieu(gg.nhom, gg.tgt.id, gg.tgt.how); return; } // thả lên bảng mà không trúng bước nào: thôi
         if (gg.tach) thaKhoi(gg.id, gg.tach, gg.tgt, e.clientX, e.clientY);
         else if (gg.tgt) thaY(gg.id, gg.tgt, e.clientX, e.clientY);
         return;
       }
+      if (gg.type === 'khung') { gg.o.remove(); datNhom(gg.ds || gg.goc); return; }
       if (gg.moved || e.type !== 'pointerup') return;
       // chạm
+      if (gg.them) { if (gg.id) themBot(gg.id); return; }
       if (!gg.id) { select(null); return; }
       var f = find(gg.id); if (!f) return;
       if (gg.m) { select(gg.id); playMedia(f.node, gg.m); return; }
@@ -884,6 +982,7 @@
       if (dbl) { startEdit(gg.id); return; }
       select(gg.id);
     }
+    vp.addEventListener('mousedown', function (e) { if (S.mode === 'so' && e.shiftKey) e.preventDefault(); }); // Shift bấm không bôi đen chữ trên trang
     vp.addEventListener('pointerup', end);
     vp.addEventListener('pointercancel', end);
     vp.addEventListener('wheel', function (e) {
@@ -921,49 +1020,58 @@
   function gon(t) { return String(t || '').replace(/\r\n?/g, '\n').trim(); }
   function chep(cat) {
     commitEdit();
-    var f = S.sel && find(S.sel);
-    if (!f) { toast('Chọn một ý trước đã.'); return; }
-    if (cat && !f.parent) { toast('Ý gốc của bước không cắt được, chỉ chép được.'); return; }
-    var c = CHEP = { goc: JSON.stringify(f.node), so: 1 + count(f.node), txt: vanBan(f.node, 0), ghi: false };
+    var ids = S.nhom.length > 1 ? ngon(S.nhom) : S.sel ? [S.sel] : [], fs = ids.map(function (id) { return find(id); }).filter(Boolean);
+    if (!fs.length) { toast('Chọn một ý trước đã.'); return; }
+    if (cat && !fs[0].parent) { toast('Ý gốc của bước không cắt được, chỉ chép được.'); return; }
+    var so = 0; fs.forEach(function (f) { so += 1 + count(f.node); });
+    var c = CHEP = { goc: JSON.stringify(fs.map(function (f) { return f.node; })), so: so, txt: fs.map(function (f) { return vanBan(f.node, 0); }).join('\n'), ghi: false };
     // ghi thêm bản chữ vào bộ nhớ tạm của máy: dán sang app khác được, và Ctrl+V biết thứ vừa chép có còn là nhánh này không
     try { navigator.clipboard.writeText(c.txt).then(function () { c.ghi = true; }, function () {}); } catch (e) {}
     if (cat) {
       pushUndo();
-      f.parent.children.splice(f.index, 1);
-      S.sel = f.parent.id; save(); render();
+      var cha = fs[0].parent.id;
+      ids.forEach(function (id) { var q = find(id); q.parent.children.splice(q.index, 1); });
+      S.nhom = []; S.sel = find(cha) ? cha : null; save(); render();
     }
     toast((cat ? 'Đã cắt ' : 'Đã chép ') + c.so + ' ý. Mở bước muốn nhận rồi dán.');
   }
   function dan() {
     if (!CHEP) { toast('Chưa chép nhánh nào.'); return; }
     commitEdit();
-    var f = (S.sel && find(S.sel)) || find(S.step.root.id);
-    var n = JSON.parse(CHEP.goc);
-    (function w(x) { x.id = App.uid(); x.media = x.media || []; x.children = x.children || []; x.children.forEach(w); })(n); // mã ý mới, mã tệp giữ nguyên
+    var f = (S.nhom.length < 2 && S.sel && find(S.sel)) || find(S.step.root.id);
+    var ns = JSON.parse(CHEP.goc);
+    ns.forEach(function w(x) { x.id = App.uid(); x.media = x.media || []; x.children = x.children || []; x.children.forEach(w); }); // mã ý mới, mã tệp giữ nguyên
     pushUndo();
-    f.node.children.push(n);
-    S.sel = n.id; S.part = 'anh'; save(); render();
+    ns.forEach(function (n) { f.node.children.push(n); });
+    S.nhom = ns.length > 1 ? ns.map(function (n) { return n.id; }) : []; S.sel = ns[ns.length - 1].id; S.part = 'anh'; save(); render();
     toast('Đã dán ' + CHEP.so + ' ý vào «' + nhan(f.node) + '».');
   }
   // part: chỉ chuyển khối 'anh' / 'chu' đã tách của ý; bỏ trống = cả nhánh
   function chuyenBuoc(id, sid, part) {
     commitEdit();
-    var f = find(id), dich = App.data.steps[sid];
+    var ids = Array.isArray(id) ? ngon(id) : [id], dich = App.data.steps[sid], f = ids.length && find(ids[0]);
     if (!f || !f.parent || !dich || sid === S.step.id) return;
-    var n, u = { tu: S.step.id, sid: sid, pid: f.parent.id, idx: f.index, xong: false };
-    if (part) { n = newNode(layKhoi(f.node, part)); if (blank(f.node)) f.parent.children.splice(f.index, 1); else u.idx++; }
-    else { n = f.node; f.parent.children.splice(f.index, 1); }
-    u.nid = n.id;
+    var u = { tu: S.step.id, sid: sid, ds: [], xong: false }, nodes = [], tong = 0, sau = f.parent.id;
+    if (part) {
+      var n = newNode(layKhoi(f.node, part)), con = !blank(f.node);
+      if (!con) f.parent.children.splice(f.index, 1);
+      u.ds.push({ nid: n.id, pid: f.parent.id, idx: f.index + (con ? 1 : 0) }); nodes.push(n);
+      if (con) sau = ids[0];
+    } else {
+      // ghi chỗ cũ của từng ý trước khi gỡ, để hoàn tác đặt lại đúng thứ tự
+      ids.forEach(function (x) { var q = find(x); u.ds.push({ nid: x, pid: q.parent.id, idx: q.index }); nodes.push(q.node); });
+      ids.forEach(function (x) { var q = find(x); q.parent.children.splice(q.index, 1); });
+    }
     dich.root = dich.root || newNode({ text: dich.title });
     dich.root.children = dich.root.children || [];
-    dich.root.children.push(n);
+    nodes.forEach(function (n) { dich.root.children.push(n); tong += 1 + count(n); });
     // cùng một dấu mốc nằm trong lịch sử của cả hai bước: mở bước nào bấm hoàn tác cũng đưa được nhánh về
     S.undo.push(u); if (S.undo.length > 40) S.undo.shift();
     if (UNDO_THU.indexOf(sid) < 0) lichSu(sid); else UNDO[sid] = UNDO[sid] || [];
     UNDO[sid].push(u); UNDO_THU = UNDO_THU.filter(function (x) { return x !== S.step.id; }).concat(S.step.id);
-    S.sel = find(id) ? id : f.parent.id;
+    S.nhom = []; S.sel = find(sau) ? sau : null;
     save(); render(); // hai bước cùng đổi: phần đồng bộ tự thấy và đẩy cả hai
-    toast('Đã chuyển ' + (1 + count(n)) + ' ý sang bước ' + dich.num + '.', [
+    toast('Đã chuyển ' + tong + ' ý sang bước ' + dich.num + '.', [
       { label: 'Mở bước ' + dich.num, fn: function () { App.go('#/buoc/' + sid); } },
       { label: 'Hoàn tác', fn: function () { if (S && !u.xong && S.undo[S.undo.length - 1] === u) undo(); else if (!u.xong) toast('Đã có thay đổi khác sau đó, Nam bấm nút hoàn tác trên thanh nhé.'); } }
     ]);
@@ -973,7 +1081,9 @@
     var f = S.sel && find(S.sel), d = App.data, st = S.step, sh;
     if (!f || !f.parent) { toast('Chọn một ý (không phải ý gốc) trước đã.'); return; }
     var c = d.courses.filter(function (x) { return x.id === st.courseId; })[0];
-    var id = f.node.id, co = false, body = h('div', { class: 'sd-cb' }, h('p', null, 'Cả nhánh: ' + (1 + count(f.node)) + ' ý, kèm ảnh và ghi âm.'));
+    var nh = S.nhom.length > 1 ? ngon(S.nhom) : null, tong = 0;
+    (nh || [f.node.id]).forEach(function (x) { tong += 1 + count(find(x).node); });
+    var id = nh || f.node.id, co = false, body = h('div', { class: 'sd-cb' }, h('p', null, (nh ? nh.length + ' nhánh đã chọn: ' : 'Cả nhánh: ') + tong + ' ý, kèm ảnh và ghi âm.'));
     (c ? c.stages : []).forEach(function (sg, i) {
       body.appendChild(h('div', { class: 'tn' }, 'Chặng ' + (i + 1) + ' · ' + sg.name));
       sg.steps.forEach(function (sid) {
@@ -984,7 +1094,7 @@
       });
     });
     if (!co) { toast('Khoá này mới có một bước, chưa có bước nào khác để chuyển sang.'); return; }
-    sh = App.ui.sheet('Chuyển «' + nhan(f.node) + '» sang bước', body);
+    sh = App.ui.sheet(nh ? 'Chuyển ' + nh.length + ' ý đã chọn sang bước' : 'Chuyển «' + nhan(f.node) + '» sang bước', body);
   }
 
   /* ---------- tách riêng ảnh / chữ của một ý, gộp vào ý khác ---------- */
@@ -1078,7 +1188,7 @@
 
   /* ---------- thẻ "Thêm vào ý…" ---------- */
   function renderCard() {
-    var card = S.card, f = S.sel && find(S.sel);
+    var card = S.card, f = S.nhom.length < 2 && S.sel && find(S.sel);
     // iPad / máy tính: nút gắn đã nằm trên thanh, thẻ chỉ hiện khi ý có thứ đã gắn hoặc đang ghi âm
     if (!f || (S.wide ? !(f.node.media || []).length : !S.cardOn)) { if (!S.rec) { card.classList.remove('mo'); card.innerHTML = ''; return; } f = find(S.rec.nodeId) || f; if (!f) return; }
     var n = f.node, key = n.id + '|' + (S.rec ? 'rec' : '') + '|' + (n.media || []).length + '|' + n.text;
@@ -1346,12 +1456,14 @@
   function onKey(e) {
     if (S && e.key === 'Escape' && ((S.huyKeo && S.huyKeo()) || dongGop())) { e.preventDefault(); return; } // Esc: bỏ lần kéo dở / đóng bảng Gộp
     if (!S || S.editing || S.chon) return;
+    if (e.key === 'Escape' && !document.querySelector('.sheet,.menu,.sd-lb,.ga') && boNhom()) { e.preventDefault(); return; }
     var t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     if (document.querySelector('.sheet,.menu,.sd-lb,.ga')) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) { // chép / cắt / dán cả nhánh
       var kk = e.key.toLowerCase();
+      if (kk === 'a' && S.mode === 'so' && S.sel) { e.preventDefault(); chonCon(); return; } // Ctrl+A: chọn hết ý con của ý đang chọn
       if ((kk === 'c' || kk === 'x') && S.sel && !String(window.getSelection() || '')) { e.preventDefault(); chep(kk === 'x'); return; }
       if (kk === 'v' && CHEP) { // thường thì sự kiện paste lo; trình duyệt nào không bắn paste thì sau 150ms tự dán
         var ctx = S; clearTimeout(S.tDan);
@@ -1376,11 +1488,12 @@
   function menuBuoc() {
     var st = S.step, d = App.data;
     function tt(v) { return function () { st.status = v; App.save(); App.render(true); }; }
-    var fs = S.sel && find(S.sel), nhanh = [];
-    if (fs) nhanh.push({ icon: 'chep', label: 'Sao chép nhánh', fn: function () { chep(false); } });
-    if (fs && fs.parent) nhanh.push({ icon: 'cat', label: 'Cắt nhánh', fn: function () { chep(true); } });
-    if (CHEP) nhanh.push({ icon: 'dan', label: (fs ? 'Dán vào ý đang chọn' : 'Dán vào bước này') + ' (' + CHEP.so + ' ý)', fn: dan });
-    if (fs && fs.parent) nhanh.push({ icon: 'sang', label: 'Chuyển sang bước…', fn: moSangBuoc });
+    var fs = S.sel && find(S.sel), nhanh = [], nh = S.nhom.length > 1;
+    if (fs && !nh && (fs.node.children || []).length > 1) nhanh.push({ icon: 'layers', label: 'Chọn ' + fs.node.children.length + ' ý con', fn: chonCon });
+    if (fs) nhanh.push({ icon: 'chep', label: nh ? 'Sao chép ' + S.nhom.length + ' ý đã chọn' : 'Sao chép nhánh', fn: function () { chep(false); } });
+    if (fs && fs.parent) nhanh.push({ icon: 'cat', label: nh ? 'Cắt ' + S.nhom.length + ' ý đã chọn' : 'Cắt nhánh', fn: function () { chep(true); } });
+    if (CHEP) nhanh.push({ icon: 'dan', label: (fs && !nh ? 'Dán vào ý đang chọn' : 'Dán vào bước này') + ' (' + CHEP.so + ' ý)', fn: dan });
+    if (fs && fs.parent) nhanh.push({ icon: 'sang', label: nh ? 'Chuyển ' + S.nhom.length + ' ý sang bước…' : 'Chuyển sang bước…', fn: moSangBuoc });
     App.ui.menu(nhanh.concat(S.mode === 'so' ? [{ icon: 'fit', label: 'Vừa màn hình', fn: function () { fit(); } }] : []).concat([
       { icon: 'edit', label: 'Đổi tên bước', fn: function () { App.ui.prompt('Đổi tên bước', 'Tên bước', st.title, function (v) { st.title = v; App.save(); App.render(true); }); } },
       { icon: 'check', label: (st.status === 'xong' ? '● ' : '') + 'Đã hiểu', fn: tt('xong') },

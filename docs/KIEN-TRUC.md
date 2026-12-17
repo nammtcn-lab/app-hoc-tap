@@ -91,3 +91,10 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Menu ⋯ của bước có thêm: Sao chép nhánh, Cắt nhánh, Dán, Chuyển sang bước… (`moSangBuoc`, bảng chọn bước). Điện thoại không có bảng bên trái nên dùng các lệnh này.
 - `toast(msg, acts)` nhận thêm danh sách nút (Mở bước, Hoàn tác).
 - Còn nợ: chưa chuyển nhánh sang bước của khoá khác; hai bản chép dùng chung mã tệp, sau này làm phần dọn tệp trên kho thì phải đếm số ý còn dùng.
+
+## Chọn nhiều ý trên sơ đồ (17/12/2026)
+- `S.nhom` = danh sách mã các ý đang chọn (từ 2 ý trở lên, không gồm ý gốc); `S.sel` vẫn là ý bấm sau cùng. `dsChon()` trả danh sách đang chọn, `ngon()` bỏ ý nằm trong ý khác cũng đang chọn và xếp theo thứ tự cây. Ý trong nhóm mang class `.nhom`; nút nổi quanh ý và thẻ gắn ẩn đi; viên `.sd-nhom` ở đáy báo "Đã chọn N ý".
+- Máy tính: Shift / Ctrl bấm = thêm bớt (`themBot`), Shift kéo từ chỗ trống = khung chọn (`g.type = 'khung'`, `.sd-khung`), Ctrl+A hoặc menu ⋯ "Chọn N ý con" = chọn hết ý con của ý đang chọn (`chonCon`), Esc / bấm chỗ trống / nút Thôi = bỏ chọn.
+- Kéo một ý trong nhóm = kéo cả nhóm (`g.nhom`, `moveNhieu`), thả vào bước bên trái = `chuyenBuoc(danh sách, sid)`. Xoá, đậm, màu, chép, cắt, "Chuyển sang bước…" đều chạy trên cả nhóm. `CHEP.goc` là JSON của MẢNG ý.
+- Dấu mốc hoàn tác của lần chuyển bước nay là `{ tu, sid, ds: [{ nid, pid, idx }], xong }`.
+- Điện thoại / iPad chưa có cách chạm để thêm bớt từng ý vào nhóm (chỉ có "Chọn N ý con" trong menu ⋯).
