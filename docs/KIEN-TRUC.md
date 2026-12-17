@@ -42,3 +42,12 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Class CSS của sơ đồ phải đặt dưới `.sd` (đã từng đụng tên `.nd` với thẻ bước ở lộ trình).
 - Kiểm thử: script Playwright để ở /tmp, chạy qua `python3 -m http.server` + Chrome cờ `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream` để thử mic.
 - Link bấm thử không cho Google lập chỉ mục (thẻ meta robots noindex trong index.html) — Nam chọn 16/12/2026.
+
+## Sửa sau khi Nam bấm thử trên máy thật (17/12/2026)
+- Sơ đồ ý, điện thoại: 2 hàng (quay lại · tên bước · đổi Dàn ý ⇄ Sơ đồ · hoàn tác · ⋯ / sửa · đậm · màu · gắn · lùi · xoá). Không còn nút thêm ý trên thanh: ý đang chọn có 2 dấu cộng nổi (phải = ý con, dưới = ý cùng cấp). "Vừa màn hình" nằm trong menu ⋯.
+- Sơ đồ ý, iPad / máy tính (≥ 760px): MỘT thanh ngang trên cùng chứa mọi nút. Danh sách bước ẩn, bấm nút cột bên cạnh mũi tên quay lại mới hiện (bảng nổi). Không còn thanh dọc bên phải, không còn cột trái cố định.
+- Ý có ảnh: ảnh vuông (cắt giữa) + khối chữ riêng trong cùng một Node (`img` + `text`, `txPos: 'tren'` nếu chữ nằm trên ảnh). Thêm ảnh khi đang chọn ý chưa có ảnh thì ảnh vào luôn ý đó. Chạm ảnh = chọn (3 nút tròn: tràn màn hình · đổi · gỡ), chạm lần nữa = xem vừa phải; chạm chữ = sửa chữ; giữ chữ cho rung rồi kéo để đổi trên / dưới.
+- Chặn zoom cả trang (gesturestart, touchmove 2 ngón, touch-action): zoom 2 ngón chỉ phóng sơ đồ.
+- Thẻ "Thêm vào ý" chỉ còn biểu tượng; bàn phím điện thoại bật thì thẻ ngồi ngay trên bàn phím (visualViewport).
+- Bảng nhập (`App.ui.sheet` có ô input): iPad nằm trên cùng, có nút ✕; đã gõ thì chạm ra ngoài không tắt.
+- Còn nợ (đợt 2): xem ảnh tràn màn hình dùng toàn bộ công cụ ghi chú của Quicknote, thay nút thêm ảnh bằng công cụ cắt ảnh (crop).

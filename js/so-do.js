@@ -14,6 +14,7 @@
     mau: '<path d="M12 3.500c3 3.700 5.500 6.800 5.500 10a5.500 5.500 0 0 1-11 0c0-3.200 2.500-6.300 5.500-10z"/>',
     undo: '<path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-3"/>',
     vua: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    cot: '<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M9.500 5v14M5.800 9h1.600M5.800 12h1.600"/>',
     sua: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.500l4 4"/>',
     xoa: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
     cong: '<path d="M12 5v14M5 12h14"/>',
@@ -128,14 +129,6 @@
     var root = h('div', { class: 'sd' + (S.wide ? ' rong' : '') });
 
     var undoB = tb('undo', 'undo', 'Hoàn tác', undo);
-    // thanh trên. Điện thoại: quay lại · tên bước · đổi Dàn ý ⇄ Sơ đồ · hoàn tác · ···
-    root.appendChild(h('div', { class: 'topbar pill sd-top' },
-      h('a', { class: 'ibtn', href: '#/khoa/' + st.courseId, 'aria-label': 'Về lộ trình' }, ic('back')),
-      S.wide ? h('span', { class: 'seg on' }, h('span', null, 'Bước ' + st.num + ' · ' + st.title))
-             : h('span', { class: 'sd-ten' }, 'Bước ' + st.num + ' · ' + st.title),
-      S.wide ? null : tb('che', 'dan', 'Đổi Dàn ý ⇄ Sơ đồ', function () { setMode(S.mode === 'so' ? 'dan' : 'so'); }),
-      S.wide ? null : undoB,
-      h('button', { class: 'ibtn', 'aria-label': 'Thêm', onclick: menuBuoc }, ic('dots'))));
     var selB = [
       tb('sua', 'sua', 'Sửa chữ', function () { if (S.sel) startEdit(S.sel); }),
       tb('dam', h('b', { class: 'chuB' }, 'B'), 'Chữ đậm', toggleBold),
@@ -145,13 +138,11 @@
       tb('vao', 'vao', 'Lùi vào (thành ý con)', function () { indent(1); }),
       tb('xoa', 'xoa', 'Xoá ý', del)
     ];
-
+    var ten = h('span', { class: 'sd-ten' }, 'Bước ' + st.num + ' · ' + st.title);
+    var lui = h('a', { class: 'ibtn', href: '#/khoa/' + st.courseId, 'aria-label': 'Về lộ trình' }, ic('back'));
+    var them = h('button', { class: 'ibtn', 'aria-label': 'Thêm', onclick: menuBuoc }, ic('dots'));
     if (S.wide) {
-      var mDan = tb('dan', h('span', { class: 'cn' }, ic('dan'), 'Dàn ý'), 'Dàn ý', function () { setMode('dan'); });
-      var mSo = tb('so', h('span', { class: 'cn' }, ic('so'), 'Sơ đồ'), 'Sơ đồ', function () { setMode('so'); });
-      var addB = [tb('cung', 'cung', 'Thêm ý cùng cấp', function () { add('cung'); }), tb('con', 'con', 'Thêm ý con', function () { add('con'); })];
-      var fitB = tb('vua', 'vua', 'Vừa màn hình', function () { fit(); });
-      // iPad / máy tính: danh sách bước bên trái, công cụ dọc bên phải
+      // iPad / máy tính: MỘT thanh ngang trên cùng chứa mọi nút; danh sách bước ẩn, bấm nút mới hiện
       var ds = h('nav', { class: 'sd-ds' },
         h('a', { class: 'sd-khoa', href: '#/khoa/' + st.courseId }, ic('back'), h('b', null, c ? c.name : 'Khoá học')));
       (c ? c.stages : []).forEach(function (sg, i) {
@@ -162,14 +153,19 @@
             h('span', { class: 'so' + (s.status === 'xong' ? ' xong' : '') }, s.num), h('span', { class: 't' }, s.title)));
         });
       });
-      root.appendChild(ds);
-      root.appendChild(h('div', { class: 'sd-che pill' }, mDan, mSo));
-      S.zoomLbl = h('span', { class: 'pt' }, '100%');
-      root.appendChild(h('div', { class: 'sd-doc' }, h('div', { class: 'pill' },
-        addB, vach(), selB, vach(), undoB, fitB,
-        tb('to', 'cong', 'Phóng to', function () { zoomBy(1.2); }), S.zoomLbl, tb('nho', 'tru', 'Thu nhỏ', function () { zoomBy(1 / 1.2); }))));
+      var nen = h('div', { class: 'sd-dsn' });
+      function moDs(on) { ds.classList.toggle('mo', on); nen.classList.toggle('mo', on); }
+      nen.addEventListener('click', function () { moDs(false); });
+      var mDan = tb('dan', h('span', { class: 'cn' }, ic('dan'), h('span', null, 'Dàn ý')), 'Dàn ý', function () { setMode('dan'); });
+      var mSo = tb('so', h('span', { class: 'cn' }, ic('so'), h('span', null, 'Sơ đồ')), 'Sơ đồ', function () { setMode('so'); });
+      root.appendChild(h('div', { class: 'topbar pill sd-top' }, lui,
+        tb('ds', 'cot', 'Danh sách bước', function () { moDs(!ds.classList.contains('mo')); }),
+        ten, h('span', { class: 'sd-che' }, mDan, mSo), vach(), selB, vach(), undoB, them));
+      root.appendChild(nen); root.appendChild(ds);
     } else {
-      // điện thoại: hàng 2 là hàng sửa · đậm · màu · gắn · lùi · xoá (mờ khi chưa chọn ý)
+      // điện thoại: hàng 1 quay lại · tên bước · đổi Dàn ý ⇄ Sơ đồ · hoàn tác · ···  /  hàng 2 sửa · đậm · màu · gắn · lùi · xoá
+      root.appendChild(h('div', { class: 'topbar pill sd-top' }, lui, ten,
+        tb('che', 'dan', 'Đổi Dàn ý ⇄ Sơ đồ', function () { setMode(S.mode === 'so' ? 'dan' : 'so'); }), undoB, them));
       root.appendChild(h('div', { class: 'sd-ngang pill' }, selB));
     }
 
@@ -297,8 +293,7 @@
     if (p.classList.contains('mo')) { p.classList.remove('mo'); return; }
     var r = btn.getBoundingClientRect();
     p.classList.add('mo');
-    if (S.wide) { p.style.left = (r.left - p.offsetWidth - 10) + 'px'; p.style.top = (r.top + r.height / 2 - p.offsetHeight / 2) + 'px'; }
-    else { p.style.left = Math.max(8, Math.min(window.innerWidth - p.offsetWidth - 8, r.left + r.width / 2 - p.offsetWidth / 2)) + 'px'; p.style.top = (r.bottom + 8) + 'px'; }
+    { p.style.left = Math.max(8, Math.min(window.innerWidth - p.offsetWidth - 8, r.left + r.width / 2 - p.offsetWidth / 2)) + 'px'; p.style.top = (r.bottom + 8) + 'px'; }
   }
   function setMau(m) {
     var f = S.sel && find(S.sel); if (!f) return;
@@ -515,11 +510,6 @@
   function safe() {
     var v = S.vp.getBoundingClientRect();
     var s = { l: 14, t: 14, r: v.width - 14, b: v.height - 14 };
-    if (S.wide) {
-      var che = S.el.querySelector('.sd-che'), doc = S.el.querySelector('.sd-doc .pill');
-      if (che) s.t = Math.max(s.t, che.getBoundingClientRect().bottom - v.top + 10);
-      if (doc) s.r = Math.min(s.r, doc.getBoundingClientRect().left - v.left - 12);
-    }
     if (window.visualViewport) s.b = Math.min(s.b, window.visualViewport.offsetTop + window.visualViewport.height - v.top - 8); // bàn phím
     if (S.card && S.card.classList.contains('mo')) {
       var c = S.card.getBoundingClientRect();
