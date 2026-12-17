@@ -443,7 +443,7 @@
     S.ovR = ob('cong', 'Thêm ý con', function () { add('con'); }, 'plus r');
     S.ovB = ob('cong', 'Thêm ý cùng cấp bên dưới', function () { add('cung'); }, 'plus b');
     S.ov3 = h('div', { class: 'sd-nut3' },
-      ob('vua', 'Xem tràn màn hình', function () { var f = S.sel && find(S.sel); if (f) lightbox(f.node); }),
+      ob('vua', 'Xem tràn màn hình, ghi chú lên ảnh', function () { var f = S.sel && find(S.sel); if (f) lightbox(f.node); }),
       ob('anh', 'Đổi ảnh', function () { commitEdit(); S.fileFor = S.sel; S.fileDoi = true; S.fileAnh.click(); }),
       ob('xoa', 'Gỡ ảnh', removeImg, 'do'));
     vp.appendChild(S.ovR); vp.appendChild(S.ovB); vp.appendChild(S.ov3);
@@ -466,7 +466,7 @@
     var f = S.sel && find(S.sel); if (!f || !f.node.img) return;
     commitEdit(); f = find(S.sel); if (!f) return;
     pushUndo();
-    delete f.node.img; delete f.node.imgId; delete f.node.txPos;
+    delete f.node.img; delete f.node.imgId; delete f.node.txPos; xoaGhiChu(f.node);
     if (f.parent && blank(f.node)) { f.parent.children.splice(f.index, 1); S.sel = f.parent.id; }
     save(); render();
   }
@@ -713,7 +713,7 @@
         'data-id': n.id, style: { paddingLeft: (10 + Math.max(0, depth - 1) * 22) + 'px' } },
         depth ? h('i', { class: 'cham' }) : null,
         h('div', { class: 'ob' },
-          n.img ? h('img', { src: n.img, alt: '', onclick: function () { select(n.id, true); lightbox(n); } }) : null,
+          n.img ? h('img', { src: n.img, alt: '', onclick: function () { select(n.id, true); preview(n); } }) : null,
           tx,
           (n.media || []).length ? h('div', { class: 'mcs' }, chips(n).map(function (c) {
             c.addEventListener('click', function () { select(n.id, true); playMedia(n, c.getAttribute('data-m')); }); return c; })) : null));
@@ -844,7 +844,7 @@
       // ý đang chọn chưa có ảnh (hoặc đang đổi ảnh): ảnh vào luôn ý đó, không đẻ nhánh mới. Ảnh còn lại thành ý con.
       if (f.parent && (replace || !f.node.img)) {
         var a = nodes.shift();
-        f.node.img = a.img; f.node.imgId = a.imgId; last = f.node;
+        f.node.img = a.img; f.node.imgId = a.imgId; last = f.node; xoaGhiChu(f.node);
       }
       nodes.forEach(function (n) { f.node.children.push(n); last = n; });
       S.sel = last.id; S.part = 'anh'; save(); render();
@@ -961,12 +961,19 @@
       else if (e.target === o) o.remove();
     });
     document.body.appendChild(o);
-    if (n.imgId) App.media.get(n.imgId).then(function (b) { if (b) im.src = URL.createObjectURL(b); }).catch(function () {});
+    var big = n.imgAnn || (n.ann ? null : n.imgId); // đã ghi chú / cắt thì xem bản đã ghi chú
+    if (big) App.media.get(big).then(function (b) { if (b) im.src = URL.createObjectURL(b); }).catch(function () {});
   }
+  function xoaGhiChu(n) { delete n.ann; delete n.imgAnn; delete n.img0; }
+  // tràn màn hình = màn ghi chú lên ảnh (bộ công cụ Quicknote + cắt ảnh), xem js/ghi-chu-anh.js
   function lightbox(n) {
-    var im = h('img', { src: n.img, alt: '' });
-    overlay(im);
-    if (n.imgId) App.media.get(n.imgId).then(function (b) { if (b) im.src = URL.createObjectURL(b); }).catch(function () {});
+    commitEdit();
+    var ctx = S;
+    App.anh.open(n, {
+      before: function () { if (S === ctx) pushUndo(); },
+      done: function () { App.save(); if (S === ctx) render(); },
+      fail: function () { toast('Không mở được ảnh này.'); }
+    });
   }
 
   /* ---------- bàn phím (máy tính, khi không gõ chữ) ---------- */
@@ -974,7 +981,7 @@
     if (!S || S.editing) return;
     var t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    if (document.querySelector('.sheet,.menu,.sd-lb')) return;
+    if (document.querySelector('.sheet,.menu,.sd-lb,.ga')) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || S.mode !== 'so') return;
     var f = S.sel && find(S.sel);
