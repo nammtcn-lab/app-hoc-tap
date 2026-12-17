@@ -53,7 +53,7 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Còn nợ (đợt 2): xem ảnh tràn màn hình dùng toàn bộ công cụ ghi chú của Quicknote, thay nút thêm ảnh bằng công cụ cắt ảnh (crop).
 
 ## Đồng bộ 3 máy qua Supabase, đợt 1 (17/12/2026)
-- `js/dong-bo.js` (nạp ngay sau `kho.js`): đăng nhập bằng mã email, đẩy / kéo qua REST của Supabase, không thư viện ngoài. Địa chỉ dự án và khoá công khai nằm ở biến `SB` đầu tệp; để trống khoá thì mục Đồng bộ ẩn hẳn, app chạy như cũ. Bảng và quyền: `cong-cu/supabase-dong-bo.sql`.
+- `js/dong-bo.js` (nạp ngay sau `kho.js`): đăng nhập bằng email + mật khẩu (tài khoản Nam tạo tay trong Supabase, đã tắt đăng ký mới; Supabase không cho sửa mẫu thư gửi mã nếu chưa nối SMTP riêng), đẩy / kéo qua REST của Supabase, không thư viện ngoài. Địa chỉ dự án và khoá công khai nằm ở biến `SB` đầu tệp; để trống khoá thì mục Đồng bộ ẩn hẳn, app chạy như cũ. Bảng và quyền: `cong-cu/supabase-dong-bo.sql`.
 - Kho chung là bảng `apphoc_muc`, mỗi dòng một mục: `khoa:<id>`, `buoc:<id>`, `anh:<mã ảnh>`, `meta:thu-tu` (thứ tự khoá), `may:<mã máy>`. Xoá = dòng có `xoa = true`. `last` (Học tiếp) là của riêng từng máy, không đồng bộ.
 - `App.save()` vẫn là cách lưu duy nhất. Sau mỗi lần lưu, `App.dongBo.daLuu()` soi khoá / bước nào đổi, 3 giây sau đẩy lên. Kéo về lúc mở app, lúc quay lại tab, mỗi phút một lần. Hai máy sửa cùng một bước: bản sửa sau cùng (theo đồng hồ máy) được giữ.
 - Khi nhận dữ liệu từ kho, code thay nội dung bên trong đối tượng cũ (`chep`) chứ không thay đối tượng, rồi gọi `App.ghi()` (lưu xuống máy, không báo ngược lại cho đồng bộ) và `App.render(true)` khi Nam không gõ dở.

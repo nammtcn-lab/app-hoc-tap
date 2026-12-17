@@ -1,4 +1,4 @@
-/* Đồng bộ qua Supabase (đợt 1): đăng nhập bằng mã email, đẩy / kéo khoá học, bước, sơ đồ ý, ảnh nhỏ.
+/* Đồng bộ qua Supabase (đợt 1): đăng nhập bằng email + mật khẩu (Supabase không cho sửa mẫu thư gửi mã nếu chưa nối SMTP riêng), đẩy / kéo khoá học, bước, sơ đồ ý, ảnh nhỏ.
    Chưa đăng nhập thì tệp này không làm gì, app chạy y như cũ và dữ liệu chỉ nằm trên máy.
    Bảng và quyền ở cong-cu/supabase-dong-bo.sql. Không dùng thư viện ngoài, gọi thẳng REST của Supabase. */
 (function () {
@@ -377,12 +377,6 @@
   }
 
   /* ---------- đăng nhập / đăng xuất ---------- */
-  function guiMa(email) {
-    return goi('/auth/v1/otp', { method: 'POST', body: { email: email, create_user: false } });
-  }
-  function xacNhan(email, ma) {
-    return goi('/auth/v1/verify', { method: 'POST', body: { type: 'email', email: email, token: ma } }).then(vao);
-  }
   function vao(j) {
     // đăng nhập lại đúng tài khoản cũ (phiên hết hạn): giữ nguyên phần còn nợ chưa đẩy
     var cu = st.phien && st.phien.uid, moi = j.user && j.user.id;
@@ -458,47 +452,31 @@
     } }, ico('back'), 'Đăng xuất khỏi máy này'));
   }
   function theDangNhap() {
-    var s, email = h('input', { class: 'inp', type: 'email', placeholder: 'Email của Nam', autocomplete: 'email', autocapitalize: 'off', inputmode: 'email' });
-    var bao = h('p', { class: 'bao' }), nut = h('button', { class: 'btn xanh rong' }, 'Gửi mã đăng nhập');
-    var ma = h('input', { class: 'inp ma', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: 'Mã trong email', maxlength: 10 });
-    var nutVao = h('button', { class: 'btn xanh rong' }, 'Vào');
-    var b1 = h('div', null,
-      h('p', null, 'Đăng nhập để iPhone, iPad và máy tính thấy cùng một nội dung.'),
-      email, nut,
-      h('p', { class: 'nho' }, 'Chưa đăng nhập vẫn dùng được như bây giờ, dữ liệu nằm trên máy này.'));
-    var guiLai = h('button', { class: 'lk' }, 'Đổi email hoặc gửi lại mã');
-    var b2 = h('div', { style: { display: 'none' } }, h('p', { class: 'toi' }), ma, nutVao, guiLai);
-    function loi(e) {
-      var m = e.message || 'Có lỗi';
-      if (e.mang) m = 'Đang mất mạng, thử lại sau.';
-      else if (/signups? not allowed/i.test(m) || e.code === 'otp_disabled' || e.code === 'signup_disabled') m = 'Email này chưa được cấp quyền đồng bộ.';
-      else if (e.ma === 429 || /rate limit|security purposes/i.test(m)) m = 'Vừa gửi mã rồi, chờ khoảng một phút hãy gửi lại.';
-      else if (/expired|invalid/i.test(m)) m = 'Mã không đúng hoặc đã hết hạn.';
-      bao.textContent = m;
-    }
-    function gui() {
+    var s, email = h('input', { class: 'inp', type: 'email', placeholder: 'Email của Nam', autocomplete: 'username', autocapitalize: 'off', inputmode: 'email' });
+    var mk = h('input', { class: 'inp', type: 'password', placeholder: 'Mật khẩu', autocomplete: 'current-password', style: { marginTop: '10px' } });
+    var bao = h('p', { class: 'bao' }), nut = h('button', { class: 'btn xanh rong' }, 'Đăng nhập');
+    if (st.phien && st.phien.email) email.value = st.phien.email;
+    function vaoApp() {
       var v = email.value.trim().toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(v)) { email.classList.add('loi'); email.focus(); return; }
-      bao.textContent = ''; nut.disabled = true; nut.textContent = 'Đang gửi…';
-      guiMa(v).then(function () {
-        b1.style.display = 'none'; b2.style.display = '';
-        b2.querySelector('.toi').textContent = 'Đã gửi mã tới ' + v + '. Mở hộp thư, gõ mã vào đây.';
-        setTimeout(function () { ma.focus(); }, 60);
-      }).catch(loi).then(function () { nut.disabled = false; nut.textContent = 'Gửi mã đăng nhập'; });
+      if (!mk.value) { mk.classList.add('loi'); mk.focus(); return; }
+      bao.textContent = ''; nut.disabled = true; nut.textContent = 'Đang vào…';
+      goi('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: v, password: mk.value } }).then(vao).then(function () { s.close(); }).catch(function (e) {
+        var m = e.message || 'Có lỗi';
+        if (e.mang) m = 'Đang mất mạng, thử lại sau.';
+        else if (e.ma === 429) m = 'Thử nhiều lần quá, chờ một phút rồi thử lại.';
+        else if (e.ma === 400 || e.ma === 401 || e.ma === 403 || /invalid/i.test(m)) m = 'Email hoặc mật khẩu không đúng.';
+        bao.textContent = m; nut.disabled = false; nut.textContent = 'Đăng nhập';
+      });
     }
-    function vaoApp() {
-      var v = ma.value.replace(/\D/g, '');
-      if (v.length < 6) { ma.classList.add('loi'); ma.focus(); return; }
-      bao.textContent = ''; nutVao.disabled = true; nutVao.textContent = 'Đang vào…';
-      xacNhan(email.value.trim().toLowerCase(), v).then(function () { s.close(); }).catch(function (e) { loi(e); nutVao.disabled = false; nutVao.textContent = 'Vào'; });
-    }
-    nut.addEventListener('click', gui);
-    email.addEventListener('keydown', function (e) { if (e.key === 'Enter') gui(); });
-    nutVao.addEventListener('click', vaoApp);
-    ma.addEventListener('keydown', function (e) { if (e.key === 'Enter') vaoApp(); });
-    guiLai.addEventListener('click', function () { b2.style.display = 'none'; b1.style.display = ''; bao.textContent = ''; });
-    s = App.ui.sheet('Đồng bộ 3 máy', h('div', { class: 'db' }, b1, b2, bao));
-    setTimeout(function () { email.focus(); }, 250);
+    nut.addEventListener('click', vaoApp);
+    email.addEventListener('keydown', function (e) { if (e.key === 'Enter') mk.focus(); });
+    mk.addEventListener('keydown', function (e) { if (e.key === 'Enter') vaoApp(); });
+    s = App.ui.sheet('Đồng bộ 3 máy', h('div', { class: 'db' },
+      h('p', null, 'Đăng nhập để iPhone, iPad và máy tính thấy cùng một nội dung. Mỗi máy làm một lần.'),
+      email, mk, nut, bao,
+      h('p', { class: 'nho' }, 'Chưa đăng nhập vẫn dùng được như bây giờ, dữ liệu nằm trên máy này.')));
+    setTimeout(function () { (email.value ? mk : email).focus(); }, 250);
   }
 
   /* ---------- nối vào app ---------- */
