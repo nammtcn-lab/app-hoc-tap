@@ -604,6 +604,19 @@
   function bindVp() {
     var vp = S.vp, pts = {}, g = null, lastTap = { id: null, t: 0 };
     function np() { return Object.keys(pts).length; }
+    function thoiKeo(x) { // dọn mọi thứ đang hiện của một lần kéo
+      if (!x) return;
+      if (x.lp) clearTimeout(x.lp);
+      if (x.troi) clearInterval(x.troi);
+      if (x.ghost) x.ghost.remove();
+      if (x.el) { x.el.classList.remove('rung', 'keo', 'dang-keo'); x.el.style.transform = ''; }
+      if (S.nodes && S.nodes[x.id]) S.nodes[x.id].classList.remove('dang-keo');
+      xoaCho();
+    }
+    S.huyKeo = function () { // Esc: bỏ lần kéo đang dở
+      if (!g || (g.type !== 'drag' && g.type !== 'swap')) return false;
+      thoiKeo(g); g.type = 'bo'; g.moved = true; return true;
+    };
     vp.addEventListener('pointerdown', function (e) {
       if (S.mode !== 'so') return;
       if (e.target.closest && e.target.closest('[contenteditable="true"]')) return;
@@ -611,20 +624,19 @@
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       try { vp.setPointerCapture(e.pointerId); } catch (er) {}
       if (np() === 2) {
-        if (g && g.ghost) g.ghost.remove();
-        if (g && g.lp) clearTimeout(g.lp);
-        if (g && g.el) { g.el.classList.remove('rung', 'keo'); g.el.style.transform = ''; }
-        clearTgt();
+        thoiKeo(g);
         var k = Object.keys(pts), a = pts[k[0]], b = pts[k[1]];
         g = { type: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
         return;
       }
       var nd = e.target.closest('.nd'), mc = e.target.closest('.mc');
       g = { type: nd ? 'node' : 'pan', id: nd && nd.getAttribute('data-id'), m: mc && mc.getAttribute('data-m'),
-        x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, pid: e.pointerId };
-      var kh = nd && e.target.closest('.kh');
+        x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, pid: e.pointerId, cham: e.pointerType !== 'mouse' };
+      var kh = nd && e.target.closest('.kh'), f0 = nd && find(g.id);
       g.part = kh ? (kh.classList.contains('chu') ? 'chu' : 'anh') : null;
-      if (g.part === 'chu') { // giữ khối chữ cho rung lên rồi kéo lên trên / xuống dưới ảnh
+      // ý có cả ảnh lẫn chữ: giữ một khối cho rung lên rồi kéo ra ngoài để tách riêng khối đó
+      g.coTach = !!(kh && f0 && f0.node.img && String(f0.node.text || '').trim());
+      if (g.part === 'chu' || g.coTach) { // giữ khối chữ rồi kéo lên / xuống ngay trong ý = đổi chữ nằm trên hay dưới ảnh
         var g0 = g;
         g.lp = setTimeout(function () { if (g === g0 && !g0.moved && g0.type === 'node') { g0.type = 'swap'; g0.el = kh; kh.classList.add('rung'); } }, 450);
       }
@@ -639,42 +651,109 @@
         zoomBy(d / g.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); g.d = d;
         return;
       }
-      if (e.pointerId !== g.pid) return;
+      if (e.pointerId !== g.pid || g.type === 'bo') return;
       if (g.type === 'swap') {
-        if (Math.abs(e.clientY - g.y0) > 4) { g.swMoved = true; g.el.classList.add('keo'); }
-        if (g.swMoved) g.el.style.transform = 'translateY(' + (e.clientY - g.y0) / S.view.k + 'px)';
-        return;
+        var nr = S.nodes[g.id].getBoundingClientRect(), xa = Math.hypot(e.clientX - g.x0, e.clientY - g.y0);
+        var ngoai = e.clientX < nr.left - 14 || e.clientX > nr.right + 14 || e.clientY < nr.top - 14 || e.clientY > nr.bottom + 14;
+        if (g.coTach && (ngoai || (g.part === 'anh' && xa > 8))) { // ra khỏi ý: chỉ khối này đi theo tay
+          var fn = find(g.id);
+          g.el.classList.remove('rung', 'keo'); g.el.style.transform = '';
+          g.type = 'drag'; g.tach = g.part; g.moved = true;
+          g.ghost = h('div', { class: 'nd co-anh ma' + (fn.node.color ? ' m-' + fn.node.color : '') }, g.el.cloneNode(true));
+          g.ghost.style.cssText = 'left:0;top:0;width:' + g.el.offsetWidth + 'px;transform-origin:0 0';
+          S.vp.parentNode.appendChild(g.ghost); g.el.classList.add('dang-keo');
+          g.troi = setInterval(troi, 16);
+        } else {
+          if (g.part !== 'chu') return;
+          if (Math.abs(e.clientY - g.y0) > 4) { g.swMoved = true; g.el.classList.add('keo'); }
+          if (g.swMoved) g.el.style.transform = 'translateY(' + (e.clientY - g.y0) / S.view.k + 'px)';
+          return;
+        }
       }
       if (!g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 8) return;
       if (!g.moved) {
         g.moved = true;
         if (g.lp) clearTimeout(g.lp);
         if (g.type === 'node' && g.id !== S.step.root.id) {
-          var src = S.nodes[g.id], rc = src.getBoundingClientRect();
+          var src = S.nodes[g.id];
           g.type = 'drag';
           g.ghost = src.cloneNode(true); g.ghost.classList.add('ma');
           g.ghost.style.cssText = 'left:0;top:0;width:' + src.offsetWidth + 'px;transform-origin:0 0';
-          g.ox = e.clientX - rc.left; g.oy = e.clientY - rc.top;
           S.vp.parentNode.appendChild(g.ghost); src.classList.add('dang-keo');
+          g.troi = setInterval(troi, 16);
         } else g.type = 'pan';
       }
       if (g.type === 'pan') {
         S.view.x += e.clientX - g.lx; S.view.y += e.clientY - g.ly; applyView();
-      } else if (g.type === 'drag') {
-        g.ghost.style.transform = 'translate(' + (e.clientX - g.ox) + 'px,' + (e.clientY - g.oy) + 'px) scale(' + S.view.k + ')';
-        clearTgt(); g.tgt = null;
-        var under = document.elementFromPoint(e.clientX, e.clientY), t = under && under.closest && under.closest('.sd-vp .nd');
-        if (t) {
-          var tid = t.getAttribute('data-id'), src2 = find(g.id);
-          if (!inside(src2.node, tid)) {
-            var tr = t.getBoundingClientRect(), fy = (e.clientY - tr.top) / tr.height, isRoot = tid === S.step.root.id;
-            var how = isRoot ? 'con' : fy < 0.28 ? 'truoc' : fy > 0.72 ? 'sau' : 'con';
-            t.classList.add('tgt-' + how); g.tgt = { id: tid, how: how };
-          }
-        }
-      }
+      } else if (g.type === 'drag') keoToi(e.clientX, e.clientY);
       g.lx = e.clientX; g.ly = e.clientY;
     });
+    /* đang kéo: đặt ý nổi theo tay, tìm chỗ sẽ rơi, vẽ dấu báo */
+    function keoToi(cx, cy) {
+      var v = vp.getBoundingClientRect(), k = S.view.k * (g.cham ? 1 : 0.75), gw = g.ghost.offsetWidth * k, gh = g.ghost.offsetHeight * k;
+      // cảm ứng: ý nổi phía trên ngón tay; chuột: ý thu nhỏ, treo dưới con trỏ. Cả hai đều không che chỗ sắp thả.
+      var x = g.cham ? cx - gw / 2 : cx + 12, y = g.cham ? Math.max(v.top + 2, cy - gh - 26) : cy + 16;
+      g.ghost.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
+      g.tgt = timCho(cx, cy);
+      veCho(g.tgt, cx, g.cham ? y : cy - 8);
+    }
+    /* bắt dính ý gần nhất: không cần rê trúng vào ý, ở khoảng trống gần đó cũng nhận */
+    function timCho(cx, cy) {
+      var v = vp.getBoundingClientRect(), k = S.view.k, wx = (cx - v.left - S.view.x) / k, wy = (cy - v.top - S.view.y) / k;
+      var src = find(g.id), best = null, bd = 1e9;
+      if (!src || !S.pos) return null;
+      Object.keys(S.pos).forEach(function (id) {
+        if (!g.tach && inside(src.node, id)) return;
+        var p = S.pos[id], dx = Math.max(p.x - wx, 0, wx - p.x - p.w), dy = Math.max(p.y - wy, 0, wy - p.y - p.h), d = Math.hypot(dx, dy);
+        if (d < bd) { bd = d; best = id; }
+      });
+      if (!best || bd * k > 60) return null;
+      var p = S.pos[best], how;
+      if (g.tach && best === g.id && bd === 0) return { id: best, how: 'huy' }; // đưa khối về lại ý cũ = thôi không tách
+      if (best === S.step.root.id) how = 'con';
+      else if (bd === 0) { var m = Math.min(p.h * 0.3, Math.max(10, p.h * 0.22)); how = wy < p.y + m ? 'truoc' : wy > p.y + p.h - m ? 'sau' : 'con'; }
+      else if (wy < p.y) how = 'truoc';
+      else if (wy > p.y + p.h) how = 'sau';
+      else how = wx > p.x + p.w ? 'con' : wy < p.y + p.h / 2 ? 'truoc' : 'sau';
+      return { id: best, how: how };
+    }
+    function xoaCho() {
+      Array.prototype.forEach.call(vp.querySelectorAll('.tgt-con'), function (x) { x.classList.remove('tgt-con'); });
+      Array.prototype.forEach.call(S.el.querySelectorAll('.sd-cho,.sd-bao'), function (x) { x.remove(); });
+    }
+    function veCho(t, cx, gy) {
+      xoaCho();
+      if (!t || t.how === 'huy' || !S.pos[t.id]) return;
+      var p = S.pos[t.id], f = find(t.id), o, ten = '«' + nhan(f.node) + '»';
+      if (t.how === 'con') {
+        S.nodes[t.id].classList.add('tgt-con');
+        var kids = (f.node.children || []).filter(function (c) { return S.pos[c.id] && (g.tach || c.id !== g.id); });
+        var last = kids.length && S.pos[kids[kids.length - 1].id];
+        o = h('div', { class: 'sd-cho o' }); // ô nét đứt: chỗ ý sẽ rơi vào, bên trong ý cha
+        o.style.left = (last ? last.x : p.x + p.w + 34) + 'px';
+        o.style.top = (last ? last.y + last.h + 5 : p.y + p.h / 2 - 13) + 'px';
+      } else {
+        o = h('div', { class: 'sd-cho vt' }); // vạch xanh: chen vào trước / sau ý này
+        o.style.left = p.x + 'px'; o.style.width = p.w + 'px';
+        o.style.top = (t.how === 'truoc' ? p.y - 10 : p.y + p.h + 5) + 'px';
+      }
+      S.world.appendChild(o);
+      var bao = h('div', { class: 'sd-bao' }, t.how === 'con' ? 'Thành ý con của ' + ten : t.how === 'truoc' ? 'Đặt trước ' + ten : 'Đặt sau ' + ten);
+      S.vp.parentNode.appendChild(bao);
+      var v = vp.getBoundingClientRect(), bw = bao.offsetWidth;
+      bao.style.left = Math.max(6, Math.min(window.innerWidth - bw - 6, cx - bw / 2)) + 'px';
+      bao.style.top = Math.max(v.top + 4, gy - 36) + 'px';
+    }
+    /* kéo tới sát mép: sơ đồ tự trôi để với tới ý ở xa */
+    function troi() {
+      if (!g || g.type !== 'drag' || !S.ws) return;
+      var v = vp.getBoundingClientRect(), M = 46, V = 12, k = S.view.k, dx = 0, dy = 0;
+      if (g.lx < v.left + M && S.view.x < M) dx = V * Math.min(1, (v.left + M - g.lx) / M);
+      else if (g.lx > v.right - M && S.view.x + S.ws.w * k > v.width - M) dx = -V * Math.min(1, (g.lx - v.right + M) / M);
+      if (g.ly < v.top + M && S.view.y < M) dy = V * Math.min(1, (v.top + M - g.ly) / M);
+      else if (g.ly > v.bottom - M && S.view.y + S.ws.h * k > v.height - M) dy = -V * Math.min(1, (g.ly - v.bottom + M) / M);
+      if (dx || dy) { S.view.x += dx; S.view.y += dy; applyView(); keoToi(g.lx, g.ly); }
+    }
     function end(e) {
       if (!pts[e.pointerId]) return;
       delete pts[e.pointerId];
@@ -682,6 +761,7 @@
       if (g.type === 'pinch') { if (np() < 2) g = null; return; }
       var gg = g; g = null;
       if (gg.lp) clearTimeout(gg.lp);
+      if (gg.type === 'bo') return;
       if (gg.type === 'swap') {
         var fs = find(gg.id), box = S.nodes[gg.id] && S.nodes[gg.id].querySelector('.kh.anh');
         gg.el.classList.remove('rung', 'keo'); gg.el.style.transform = '';
@@ -692,9 +772,10 @@
         return;
       }
       if (gg.type === 'drag') {
-        gg.ghost.remove(); clearTgt();
-        if (S.nodes[gg.id]) S.nodes[gg.id].classList.remove('dang-keo');
-        if (gg.tgt && e.type === 'pointerup') move(gg.id, gg.tgt.id, gg.tgt.how);
+        thoiKeo(gg);
+        if (e.type !== 'pointerup') return;
+        if (gg.tach) thaKhoi(gg.id, gg.tach, gg.tgt, e.clientX, e.clientY);
+        else if (gg.tgt) thaY(gg.id, gg.tgt, e.clientX, e.clientY);
         return;
       }
       if (gg.moved || e.type !== 'pointerup') return;
@@ -728,9 +809,6 @@
       var onVV = function () { if (!S) return; clampCard(); if (S.mode === 'so') keepVisible(); };
       on(window.visualViewport, 'resize', onVV); on(window.visualViewport, 'scroll', onVV);
     }
-    function clearTgt() {
-      Array.prototype.forEach.call(vp.querySelectorAll('.tgt-con,.tgt-truoc,.tgt-sau'), function (x) { x.classList.remove('tgt-con', 'tgt-truoc', 'tgt-sau'); });
-    }
   }
   function move(id, tid, how) {
     var f = find(id), t = find(tid);
@@ -741,6 +819,68 @@
     if (how === 'con' || !t.parent) t.node.children.push(f.node);
     else t.parent.children.splice(t.index + (how === 'sau' ? 1 : 0), 0, f.node);
     S.sel = id; save(); render();
+  }
+
+  /* ---------- tách riêng ảnh / chữ của một ý, gộp vào ý khác ---------- */
+  var KHOI_ANH = ['img', 'imgId', 'img0', 'imgK', 'img0K', 'ann', 'imgAnn'];
+  function coChu(n) { return !!String(n.text || '').trim(); }
+  function layKhoi(n, part) { // gỡ khối khỏi ý, trả về phần dữ liệu của khối
+    var o = {};
+    if (part === 'anh') { KHOI_ANH.forEach(function (k) { if (n[k] !== undefined) { o[k] = n[k]; delete n[k]; } }); delete n.txPos; }
+    else { o.text = n.text; n.text = ''; }
+    return o;
+  }
+  function khoiDon(n) { // ý chỉ là một khối (chỉ ảnh hoặc chỉ chữ, không ý con, không thứ gắn kèm)
+    if ((n.children || []).length || (n.media || []).length) return null;
+    return n.img && !coChu(n) ? 'anh' : !n.img && coChu(n) ? 'chu' : null;
+  }
+  function gopDuoc(t, part) { // ý nhận còn trống đúng chỗ của khối đó
+    if (!t || !t.parent) return false;
+    return part === 'anh' ? !t.node.img : !!t.node.img && !coChu(t.node);
+  }
+  function gopKhoi(id, part, tid) { // khối nhập chung vào ý nhận
+    var f = find(id), t = find(tid); if (!f || !t) return;
+    pushUndo();
+    var o = layKhoi(f.node, part);
+    for (var k in o) t.node[k] = o[k];
+    if (f.parent && blank(f.node)) f.parent.children.splice(f.index, 1);
+    S.sel = tid; S.part = 'anh'; save(); render();
+  }
+  function tachKhoi(id, part, tid, how) { // khối thành một ý riêng: ý con của tid, hoặc đứng trước / sau tid
+    var f = find(id), t = find(tid); if (!f || !t) return;
+    pushUndo();
+    var n = newNode(layKhoi(f.node, part));
+    if (how === 'con' || !t.parent) t.node.children.push(n);
+    else t.parent.children.splice(t.index + (how === 'sau' ? 1 : 0), 0, n);
+    S.sel = n.id; S.part = 'anh'; save(); render();
+  }
+  function thaY(id, tgt, x, y) { // thả cả một ý
+    var f = find(id), t = find(tgt.id); if (!f || !t) return;
+    var part = tgt.how === 'con' && khoiDon(f.node);
+    if (part && gopDuoc(t, part)) hoiGop(x, y, part, function () { gopKhoi(id, part, tgt.id); }, function () { move(id, tgt.id, 'con'); });
+    else move(id, tgt.id, tgt.how);
+  }
+  function thaKhoi(id, part, tgt, x, y) { // thả một khối đã tách
+    if (tgt && tgt.how === 'huy') return;
+    if (!tgt) { tachKhoi(id, part, id, 'sau'); toast('Đã tách thành ý riêng.'); return; } // thả ra chỗ trống
+    var t = find(tgt.id);
+    if (tgt.how === 'con' && tgt.id !== id && gopDuoc(t, part)) hoiGop(x, y, part, function () { gopKhoi(id, part, tgt.id); }, function () { tachKhoi(id, part, tgt.id, 'con'); });
+    else tachKhoi(id, part, tgt.id, tgt.how);
+  }
+  function dongGop() { if (S && S.chon) { S.chon.remove(); S.chon = null; return true; } return false; }
+  function hoiGop(x, y, part, gop, con) { // hai lựa chọn ngay tại chỗ thả
+    dongGop();
+    function nut(cls, ten, phu, fn) {
+      return h('button', { class: cls, onclick: function (e) { e.stopPropagation(); dongGop(); fn(); } }, h('b', {}, ten), h('small', {}, phu));
+    }
+    var bang = h('div', { class: 'sd-chon' },
+      nut('ch', 'Gộp vào ý này', 'ảnh và chữ thành một ý', gop),
+      nut('', 'Làm ý con', part === 'anh' ? 'ảnh thành ý riêng bên trong' : 'chữ thành ý riêng bên trong', con));
+    S.chon = h('div', { class: 'sd-chon-nen', onclick: dongGop }, bang);
+    S.el.appendChild(S.chon);
+    var w = bang.offsetWidth, hh = bang.offsetHeight;
+    bang.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2)) + 'px';
+    bang.style.top = (y + 16 + hh > window.innerHeight - 8 ? Math.max(8, y - hh - 16) : y + 16) + 'px';
   }
 
   /* ---------- DÀN Ý ---------- */
@@ -1022,7 +1162,8 @@
 
   /* ---------- bàn phím (máy tính, khi không gõ chữ) ---------- */
   function onKey(e) {
-    if (!S || S.editing) return;
+    if (S && e.key === 'Escape' && ((S.huyKeo && S.huyKeo()) || dongGop())) { e.preventDefault(); return; } // Esc: bỏ lần kéo dở / đóng bảng Gộp
+    if (!S || S.editing || S.chon) return;
     var t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     if (document.querySelector('.sheet,.menu,.sd-lb,.ga')) return;

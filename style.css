@@ -264,9 +264,23 @@ h1.tde{font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:700;letter-sp
 .sd-vp.dan .sd-ob,.sd-vp.dan .sd-nut3{display:none!important}
 .sd .nd.dang-keo{opacity:.35}
 .sd .nd.ma{position:fixed;z-index:70;pointer-events:none;box-shadow:0 12px 30px rgba(22,32,44,.28);background:#fff;border-color:var(--xanh)}
-.sd .nd.tgt-con{box-shadow:0 0 0 3px rgba(37,99,235,.45)}
-.sd .nd.tgt-truoc{box-shadow:0 -4px 0 0 var(--xanh)}
-.sd .nd.tgt-sau{box-shadow:0 4px 0 0 var(--xanh)}
+.sd .kh.dang-keo{opacity:.3}
+.sd .nd.tgt-con{box-shadow:0 0 0 3px var(--xanh)}
+.sd .nd.co-anh.tgt-con{box-shadow:none}
+.sd .nd.co-anh.tgt-con .kh{box-shadow:0 0 0 3px var(--xanh)}
+.sd .nd.co-anh.tgt-con .kh.chu.trong{box-shadow:none}
+.sd-cho{position:absolute;z-index:4;pointer-events:none}
+.sd-cho.o{width:104px;height:26px;border:2px dashed var(--xanh);border-radius:9px;background:rgba(37,99,235,.12)}
+.sd-cho.vt{height:5px;border-radius:3px;background:var(--xanh)}
+.sd-cho.vt::before{content:"";position:absolute;left:-6px;top:-4.500px;width:14px;height:14px;box-sizing:border-box;border-radius:50%;background:#fff;border:3.500px solid var(--xanh)}
+.sd-bao{position:fixed;z-index:71;left:0;top:0;pointer-events:none;background:#16202c;color:#fff;font-size:13px;font-weight:600;line-height:1.2;padding:7px 11px;border-radius:10px;white-space:nowrap;box-shadow:0 6px 18px rgba(22,32,44,.3)}
+.sd-chon-nen{position:fixed;inset:0;z-index:80}
+.sd-chon{position:fixed;display:flex;flex-direction:column;gap:4px;width:218px;padding:6px;background:#fff;border:1px solid var(--vien);border-radius:16px;box-shadow:var(--bong)}
+.sd-chon button{display:block;text-align:left;padding:9px 12px;border-radius:11px;font-size:15px;line-height:1.25;color:var(--chu);background:none;border:0;cursor:pointer}
+.sd-chon button b{display:block;font-weight:600}
+.sd-chon button small{display:block;font-size:12.500px;opacity:.75;margin-top:1px}
+.sd-chon button.ch{background:var(--xanh);color:#fff}
+.sd-chon button:not(.ch):hover{background:var(--nen)}
 .mc{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:500;color:var(--xanh);cursor:pointer;white-space:nowrap}
 .mc .ic{width:14px;height:14px}
 .mc.phat{color:#dc2626}

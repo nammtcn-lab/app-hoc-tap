@@ -61,3 +61,11 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Chấm tình trạng: thuộc tính `data-db` trên thẻ `html` (`xong`, `dang`, `mat`, `loi`), CSS vẽ chấm ở `.logo::after`.
 - Còn nợ: chưa dọn ảnh không còn ý nào dùng; ảnh lớn, ghi âm, lịch sử 30 ngày là đợt 2.
 - Tự thử: máy chủ giả Supabase bằng Node + Playwright, ghi đè địa chỉ kho bằng `localStorage['hoc.sb'] = {url, khoa}`.
+
+## Kéo thả lồng ý trong sơ đồ (17/12/2026)
+- Tất cả nằm trong `bindVp()` của `js/so-do.js`. Kéo cả ý: bấm / chạm rồi kéo luôn. `timCho()` bắt dính ý gần nhất trong 60px (kể cả khi con trỏ ở khoảng trống): trên ý = giữa là ý con, mép trên / dưới là trước / sau; ngoài ý = bên phải là ý con, phía trên / dưới là trước / sau. `veCho()` vẽ dấu báo trong `.sd-world` (`.sd-cho.o` ô nét đứt cho ý con, `.sd-cho.vt` vạch xanh cho trước / sau) và dòng chữ đen `.sd-bao`.
+- Ý đang kéo (`.nd.ma`): cảm ứng thì nổi phía trên ngón tay, chuột thì thu còn 75% treo dưới con trỏ, để không che chỗ thả. `troi()` tự trôi sơ đồ khi kéo sát mép. Esc gọi `S.huyKeo()`.
+- Tách khối: ý có cả ảnh lẫn chữ, giữ 450ms lên một khối cho rung (`type: 'swap'`), kéo ra khỏi ý thì thành kéo khối (`g.tach = 'anh' | 'chu'`). Kéo chữ lên xuống ngay trong ý vẫn là đổi `txPos`. Thả khối: lên ý khác = `tachKhoi` (thành Node mới) hoặc `gopKhoi` (nhập vào Node nhận); ra chỗ trống = ý riêng ngay sau ý cũ; về lại ý cũ = thôi.
+- Bảng hai lựa chọn "Gộp vào ý này / Làm ý con" (`hoiGop`, `.sd-chon`) chỉ hiện khi thả vào giữa một ý còn trống đúng chỗ của khối (`gopDuoc`). Kéo cả một ý chỉ có ảnh hoặc chỉ có chữ (`khoiDon`) cũng được hỏi như vậy.
+- Khối ảnh mang theo đủ các khoá trong `KHOI_ANH` (img, imgId, img0, imgK, img0K, ann, imgAnn). Thêm khoá ảnh mới cho Node thì phải thêm vào danh sách này.
+- Không đổi cấu trúc dữ liệu: mọi thao tác chỉ sửa cây `step.root` rồi `App.save()`, đồng bộ Supabase chạy như cũ.
