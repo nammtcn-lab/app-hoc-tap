@@ -348,8 +348,6 @@ h1.tde{font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:700;letter-sp
 .sd-che .cn{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}
 .sd-che .cn .ic{width:19px;height:19px}
 @media(max-width:940px){.sd-che .cn>span:not(.ic){display:none}.sd-che .tb{padding:0 10px}}
-.sd-dsn{position:fixed;inset:0;z-index:38;display:none}
-.sd-dsn.mo{display:block}
 .sd-ds{position:fixed;z-index:39;left:max(10px,env(safe-area-inset-left));top:var(--t2);bottom:auto;max-height:calc(100vh - var(--t2) - 10px);max-height:calc(100dvh - var(--t2) - 10px);width:280px;overflow:auto;padding:10px 12px 8px;
   background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--vien);border-radius:22px;box-shadow:0 14px 40px rgba(22,32,44,.25);
   transform:translateX(-115%);transition:transform .2s ease;visibility:hidden}
@@ -359,6 +357,13 @@ h1.tde{font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:700;letter-sp
 .sd-ds .tn{font-size:11.5px;letter-spacing:.5px;color:#7a8592;font-weight:600;text-transform:uppercase;margin:14px 4px 8px}
 .sd-b{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #e4e8ed;border-radius:14px;padding:9px 10px;margin-bottom:8px}
 .sd-b.on{border-color:var(--xanh)}
+.sd-b.tha{border:2px dashed #16a34a;background:#eafaf0;color:#15803d;font-weight:600}
+.sd-cb p{margin:0 0 4px;color:var(--phu);font-size:13.5px}
+.sd-cb .tn{font-size:11.5px;letter-spacing:.5px;color:#7a8592;font-weight:600;text-transform:uppercase;margin:12px 4px 8px}
+.sd-cb .sd-b{width:100%;min-height:46px}
+.sd-cb .sd-b.day{opacity:.5}
+.sd-toast.nut{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;justify-content:center;border-radius:22px}
+.sd-toast button{color:var(--xanh);font-weight:600;font-size:14px;padding:4px 2px}
 .sd-b .so{min-width:42px;height:28px;padding:0 8px;border-radius:999px;background:var(--bat);color:var(--xanh);font-weight:700;font-size:12.5px;display:flex;align-items:center;justify-content:center;flex:none}
 .sd-b .so.xong{background:#dcfce7;color:#15803d}
 .sd-b .t{font-size:13.5px;line-height:1.25;flex:1;text-align:left}

@@ -41,7 +41,11 @@
     swap: '<path d="M5 8h13l-3-3M19 16H6l3 3"/>',
     trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
     undo: '<path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-3"/>',
-    fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'
+    fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    chep: '<rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.500 8.500V6a2 2 0 0 0-2-2H6.500a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/>',
+    cat: '<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.600 8.500L20 17M8.600 15.500L20 7"/>',
+    dan: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3.500h6V5M9 11h6M9 15h4"/>',
+    sang: '<path d="M4 12h12M11.500 7l5 5-5 5M20 5v14"/>'
   };
   function ico(n) {
     return h('span', { class: 'ic', html: '<svg viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>' });

@@ -82,3 +82,12 @@ Nền ghi chấm `#eceef1`, xanh `#2563eb`, nền bật `#e8effd`. Viên thuốc
 - Lịch sử: bảng `apphoc_lich_su`. Trigger trên `apphoc_muc` cất bản cũ khi khoá / bước bị thay hoặc xoá (đang gõ liên tục thì 10 phút một bản), tự dọn bản quá 30 ngày. Bản trên máy thua bản mới hơn từ kho thì máy tự gửi lên (`nguon = 'may'`). Lấy lại: `theLichSu` / `layLai`, bản hiện giờ được cất trước (`nguon = 'lay-lai'`).
 - Còn nợ: chưa dọn tệp trên kho khi ý bị xoá (dung lượng chỉ tăng); video không đồng bộ.
 - Tự thử: Supabase giả bằng Node (auth, bảng, lịch sử, kho tệp) + Playwright 3 cỡ máy; tệp SQL chạy thử trên Postgres 16 với schema `auth` / `storage` giả.
+
+## Chép / cắt / dán nhánh, chuyển nhánh sang bước khác (17/12/2026)
+- Bảng danh sách bước (`.sd-ds`, iPad / máy tính) đứng yên khi làm việc trên sơ đồ, chỉ mở / ẩn bằng nút cột; trạng thái nhớ ở `localStorage['hoc.ds']`. Không còn lớp phủ `.sd-dsn`. `safe()` coi mép phải của bảng là mép trái vùng an toàn.
+- Kéo thẻ thả vào một bước trong bảng: `buocDuoi()` trong `bindVp()` soi con trỏ có nằm trên dòng `.sd-b[data-sid]` không (bảng đang ẩn thì kéo chạm nút cột là mở). Thả = `chuyenBuoc(id, sid, part)`: nhánh thành ý con cuối của ý gốc bước nhận. Kéo khối đã tách (ảnh / chữ) cũng chuyển được.
+- Hoàn tác của lần chuyển: `S.undo` nhận thêm kiểu `{ root, sid, nid }` (ngoài chuỗi JSON), `undo()` gỡ `nid` khỏi bước `sid` rồi trả bước đang mở về như cũ.
+- Chép / cắt / dán: biến `CHEP` trong `so-do.js` (trong bộ nhớ, sống qua các bước, mất khi tải lại trang). Dán luôn cấp mã ý mới, giữ nguyên mã tệp (ảnh, ghi âm) nên không tải lên lại. Ctrl+C / Ctrl+X ở `onKey`, Ctrl+V ở `onPaste` (so bản chữ trong bộ nhớ tạm của máy với `CHEP.txt` để không dán nhầm nhánh cũ; ảnh trong bộ nhớ tạm vẫn được ưu tiên).
+- Menu ⋯ của bước có thêm: Sao chép nhánh, Cắt nhánh, Dán, Chuyển sang bước… (`moSangBuoc`, bảng chọn bước). Điện thoại không có bảng bên trái nên dùng các lệnh này.
+- `toast(msg, acts)` nhận thêm danh sách nút (Mở bước, Hoàn tác).
+- Còn nợ: chưa chuyển nhánh sang bước của khoá khác; hai bản chép dùng chung mã tệp, sau này làm phần dọn tệp trên kho thì phải đếm số ý còn dùng.
