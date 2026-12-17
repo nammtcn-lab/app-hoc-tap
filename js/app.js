@@ -48,6 +48,34 @@
   }
   App.h = h; App.ico = ico;
 
+  /* đọc thành chữ (Web Speech API, tiếng Việt). onText(chữ đã chốt, chữ đang nghe dở) */
+  (function () {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, cur = null;
+    App.noi = {
+      co: !!SR,
+      dang: function () { return !!cur; },
+      start: function (onText, onEnd) {
+        App.noi.stop();
+        var r = new SR(), fin = '';
+        r.lang = 'vi-VN'; r.continuous = true; r.interimResults = true;
+        r.onresult = function (e) {
+          var it = '';
+          for (var i = e.resultIndex; i < e.results.length; i++) { var t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else it += t; }
+          onText(fin, it);
+        };
+        r.onerror = function (e) { var f = onEnd; onEnd = null; if (f) f(e.error); };
+        r.onend = function () { if (cur === r) cur = null; var f = onEnd; onEnd = null; if (f) f(); };
+        cur = r;
+        try { r.start(); } catch (e) { cur = null; var f = onEnd; onEnd = null; if (f) f('loi'); }
+      },
+      stop: function () { var r = cur; cur = null; if (r) { try { r.stop(); } catch (e) {} } }
+    };
+    App.noi.loi = function (err) {
+      return err === 'not-allowed' || err === 'service-not-allowed' ? 'Chưa được phép dùng mic. Bấm biểu tượng ổ khoá cạnh địa chỉ trang để cho phép.'
+        : err && err !== 'no-speech' && err !== 'aborted' ? 'Không nghe được, Nam thử lại nhé.' : '';
+    };
+  })();
+
   function norm(s) {
     return String(s || '').split('').map(function (c) { return c.normalize('NFD')[0]; }).join('').toLowerCase().replace(/đ/g, 'd');
   }

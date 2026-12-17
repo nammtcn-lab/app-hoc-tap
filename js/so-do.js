@@ -14,6 +14,7 @@
     mau: '<path d="M12 3.500c3 3.700 5.500 6.800 5.500 10a5.500 5.500 0 0 1-11 0c0-3.200 2.500-6.300 5.500-10z"/>',
     undo: '<path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-3"/>',
     vua: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M9 21h6"/>',
     cot: '<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M9.500 5v14M5.800 9h1.600M5.800 12h1.600"/>',
     sua: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.500l4 4"/>',
     xoa: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
@@ -160,7 +161,8 @@
       var mSo = tb('so', h('span', { class: 'cn' }, ic('so'), h('span', null, 'Sơ đồ')), 'Sơ đồ', function () { setMode('so'); });
       root.appendChild(h('div', { class: 'topbar pill sd-top' }, lui,
         tb('ds', 'cot', 'Danh sách bước', function () { moDs(!ds.classList.contains('mo')); }),
-        ten, h('span', { class: 'sd-che' }, mDan, mSo), vach(), selB, vach(), undoB, them));
+        ten, h('span', { class: 'sd-che' }, mDan, mSo), vach(), selB,
+        App.noi.co ? tb('noi', 'micro', 'Đọc thành chữ (mic)', noi) : null, vach(), undoB, them));
       root.appendChild(nen); root.appendChild(ds);
     } else {
       // điện thoại: hàng 1 quay lại · tên bước · đổi Dàn ý ⇄ Sơ đồ · hoàn tác · ···  /  hàng 2 sửa · đậm · màu · gắn · lùi · xoá
@@ -371,6 +373,27 @@
       if (rs[k]) { e.preventDefault(); commitEdit(true); startEdit(rs[k].getAttribute('data-id'), true); }
     }
   }
+  // mic: đọc thành chữ vào ý đang chọn (máy tính / iPad)
+  function noi() {
+    if (App.noi.dang()) { App.noi.stop(); return; }
+    if (!S.sel) { toast('Chạm chọn một ý trước rồi bấm mic.'); return; }
+    if (S.editing !== S.sel) startEdit(S.sel, true);
+    var id = S.editing, e = S.vp.querySelector('[data-id="' + id + '"]'), tx = e && e.querySelector('.tx');
+    if (!tx) return;
+    var base = tx.textContent, ctx = S;
+    if (base && !/\s$/.test(base)) base += ' ';
+    S.btn.noi.classList.add('on', 'nghe');
+    App.noi.start(function (fin, it) {
+      if (S !== ctx || S.editing !== id) { App.noi.stop(); return; }
+      tx.textContent = base + (fin + it).replace(/^\s+/, '');
+      tx.dispatchEvent(new Event('input', { bubbles: true }));
+      var r = document.createRange(); r.selectNodeContents(tx); r.collapse(false);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    }, function (err) {
+      if (S === ctx && S.btn.noi) S.btn.noi.classList.remove('on', 'nghe');
+      var m = App.noi.loi(err); if (m) toast(m);
+    });
+  }
   function startEdit(id, caretEnd, fromFocus) {
     if (S.editing && S.editing !== id) commitEdit(true);
     var e = S.vp.querySelector('[data-id="' + id + '"]'); if (!e) return;
@@ -389,6 +412,7 @@
   }
   function commitEdit(quiet) {
     if (!S || !S.editing) return;
+    if (App.noi.dang()) App.noi.stop();
     var id = S.editing; S.editing = null;
     clearTimeout(S.tSave);
     var e = S.vp.querySelector('[data-id="' + id + '"]'), f = find(id);
