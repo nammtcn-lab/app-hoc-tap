@@ -208,7 +208,7 @@
     }
     var S = { tool: null, color: COLORS[0], wl: 1, eraser: false, sel: null, view: { s: 1, tx: 0, ty: 0 }, undo: [], cropR: null, edit: null, dirty: false };
     var cv = h('canvas', { class: 'ga-cv' }), ctx = cv.getContext('2d'), DPR = Math.min(3, window.devicePixelRatio || 1);
-    var ta = h('textarea', { class: 'ga-ta', rows: '1', spellcheck: 'false' });
+    var ta = h('textarea', { class: 'ga-ta', rows: '1', spellcheck: 'false', 'data-hoa': '' });
     var bar = h('div', { class: 'ga-bar pill' }), opts = h('div', { class: 'ga-opts pill' }), cropBar = h('div', { class: 'ga-crop pill' });
     var mic = h('button', { class: 'ga-mic', 'aria-label': 'Đọc thành chữ (mic)', title: 'Đọc thành chữ (mic)' }, ic('micro'));
     mic.addEventListener('pointerdown', function (e) { e.preventDefault(); });

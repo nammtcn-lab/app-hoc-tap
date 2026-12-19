@@ -1464,7 +1464,7 @@
       var f = find(nodeId); if (!f) return;
       if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
       pushUndo(); f.node.media.push({ id: App.uid(), kind: 'link', url: v }); save(); render();
-    });
+    }, true);
   }
   function startRec(nodeId) {
     if (S.rec) return;
