@@ -57,6 +57,42 @@
   }
   App.h = h; App.ico = ico;
 
+  /* tự viết hoa chữ đầu khi gõ: ý trong sơ đồ / dàn ý (.tx), tên sửa tại chỗ (.sua-ten), ô có data-hoa.
+     Bàn phím cảm ứng tự bật Shift nhờ autocapitalize; bàn phím rời và mic thì sửa chữ đầu ở đây. */
+  (function () {
+    var CHON = '.tx[contenteditable="true"], .sua-ten, [data-hoa]';
+    function hoa(c) { var u = c.toLocaleUpperCase('vi'); return u.length === 1 && u !== c ? u : ''; }
+    function sua(el) {
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+        var v = el.value, i = v.search(/\S/), u = i < 0 ? '' : hoa(v.charAt(i));
+        if (!u) return;
+        var a = el.selectionStart, b = el.selectionEnd;
+        el.value = v.slice(0, i) + u + v.slice(i + 1);
+        try { el.setSelectionRange(a, b); } catch (e) {}
+        return;
+      }
+      var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = w.nextNode())) {
+        var j = n.data.search(/\S/); if (j < 0) continue;
+        var up = hoa(n.data.charAt(j)); if (!up) return;
+        var sl = window.getSelection(), an = sl.anchorNode, ao = sl.anchorOffset, fn = sl.focusNode, fo = sl.focusOffset;
+        n.replaceData(j, 1, up);
+        if (an && el.contains(an)) { try { sl.setBaseAndExtent(an, ao, fn, fo); } catch (e) {} }
+        return;
+      }
+    }
+    function nghe(e) {
+      var t = e.target, el = t && t.closest ? t.closest(CHON) : null;
+      if (!el) return;
+      if (!el.hasAttribute('autocapitalize')) el.setAttribute('autocapitalize', 'sentences');
+      if (e.type === 'input' && e.isComposing) return; // đang gõ dở dấu tiếng Việt thì chờ xong chữ
+      if (e.type !== 'focusin') sua(el);
+    }
+    document.addEventListener('focusin', nghe, true);
+    document.addEventListener('input', nghe, true);
+    document.addEventListener('compositionend', nghe, true);
+  })();
+
   /* đọc thành chữ (Web Speech API, tiếng Việt). onText(chữ đã chốt, chữ đang nghe dở) */
   (function () {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, cur = null;
@@ -152,8 +188,8 @@
         h('button', { class: 'btn ' + (danger ? 'do' : 'xanh'), onclick: function () { s.close(); fn(); } }, okLabel)));
     s = App.ui.sheet('Chắc chưa?', body);
   };
-  App.ui.prompt = function (title, label, value, okFn) {
-    var s, inp = h('input', { class: 'inp', value: value || '', placeholder: label, maxlength: 80 });
+  App.ui.prompt = function (title, label, value, okFn, khongHoa) { // khongHoa: ô số bước, ô link thì giữ nguyên chữ thường
+    var s, inp = h('input', { class: 'inp', value: value || '', placeholder: label, maxlength: 80, 'data-hoa': khongHoa ? null : '' });
     function go() {
       var v = inp.value.trim();
       if (!v) { inp.classList.add('loi'); inp.focus(); return; }
@@ -196,7 +232,7 @@
   }
   function doiSoBuoc(sid) {
     var s = App.data.steps[sid]; if (!s) return;
-    App.ui.prompt('Đổi số bước', 'Số bước, ví dụ 3 hoặc 4–5', s.num, function (v) { s.num = v.slice(0, 10); App.save(); App.render(true); });
+    App.ui.prompt('Đổi số bước', 'Số bước, ví dụ 3 hoặc 4–5', s.num, function (v) { s.num = v.slice(0, 10); App.save(); App.render(true); }, true);
   }
   function doiChoBuoc(sid, dir) { // lên / xuống một nấc; tới đầu hoặc cuối chặng thì sang chặng kề bên
     var p = choBuoc(sid); if (!p) return;
@@ -481,7 +517,7 @@
   }
   function taoKhoa() {
     var color = COLORS[0], mode = 'trong', src = null, s;
-    var name = h('input', { class: 'inp', placeholder: 'Tên khoá, ví dụ: Excel cho xưởng mộc', maxlength: 60 });
+    var name = h('input', { class: 'inp', placeholder: 'Tên khoá, ví dụ: Excel cho xưởng mộc', maxlength: 60, 'data-hoa': '' });
     var cols = h('div', { class: 'mauhang' }), modes = h('div', { class: 'chips' }), pick = h('div', { class: 'chips', style: { marginTop: '10px' } });
     function draw() {
       cols.innerHTML = ''; modes.innerHTML = ''; pick.innerHTML = '';
@@ -684,9 +720,9 @@
   /* ---------- Bước mới ---------- */
   function buocMoi(c) {
     var s, stage = c.stages.length ? c.stages[c.stages.length - 1].id : '__moi';
-    var name = h('input', { class: 'inp', placeholder: 'Tên bước', maxlength: 80 });
+    var name = h('input', { class: 'inp', placeholder: 'Tên bước', maxlength: 80, 'data-hoa': '' });
     var num = h('input', { class: 'inp', value: nextNum(c), maxlength: 10, 'aria-label': 'Số bước' });
-    var newName = h('input', { class: 'inp', placeholder: 'Tên chặng mới', maxlength: 60, value: c.stages.length ? '' : 'Chặng 1' });
+    var newName = h('input', { class: 'inp', placeholder: 'Tên chặng mới', maxlength: 60, value: c.stages.length ? '' : 'Chặng 1', 'data-hoa': '' });
     var chips = h('div', { class: 'chips' });
     function draw() {
       chips.innerHTML = '';
